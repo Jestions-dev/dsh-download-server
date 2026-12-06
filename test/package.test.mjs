@@ -57,6 +57,20 @@ test('files 白名单包含运行时必需的东西，且都真的存在', async
   }
 })
 
+test('插件图标：在包内、格式合法、不超过 256 KiB', async () => {
+  // DSH 的插件列表读 package.json 顶层的 icon（优先于 ./icon 导出）。
+  // 绝对路径、URL、越界符号链接会被拒；超过 256 KiB 也会被拒。
+  assert.ok(pkg.icon, '缺少顶层 icon 字段，插件列表会退回默认图')
+  assert.equal(/^(https?:)?\/\//.test(pkg.icon), false, 'icon 不能是 URL')
+  assert.equal(path.isAbsolute(pkg.icon), false, 'icon 必须是相对路径')
+  assert.match(pkg.icon, /\.(svg|png|jpe?g|webp)$/i, '格式必须是 svg/png/jpeg/webp')
+  assert.ok(pkg.files.includes(pkg.icon), `icon 必须列进 files，否则发布后包里没有它`)
+
+  const full = path.join(ROOT, pkg.icon)
+  const info = await fs.stat(full)
+  assert.ok(info.size <= 256 * 1024, `icon ${Math.round(info.size / 1024)} KiB 超过 256 KiB 上限`)
+})
+
 test('仓库里的说明文档没有乱码', async () => {
   const docs = ['README.md', 'README.zh.md', 'SPEC.md', 'SPEC-v2.md', 'lib/engine/README.md']
   for (const doc of docs) {
