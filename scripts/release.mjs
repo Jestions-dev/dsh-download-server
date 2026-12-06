@@ -42,22 +42,35 @@ function note(message) {
 /**
  * @param {string} command
  * @param {string[]} args
- * @param {{ cwd?: string, quiet?: boolean, allowFail?: boolean }} [options]
+ * @param {{ cwd?: string, quiet?: boolean, allowFail?: boolean, retries?: number }} [options]
  */
 function run(command, args, options = {}) {
   // Windows 从 Node 18.20/20.12 起不允许直接 spawn `.cmd`（CVE-2024-27980 的修复）。
   const needsShell = process.platform === 'win32' && command.toLowerCase().endsWith('.cmd')
-  const result = spawnSync(command, args, {
-    cwd: options.cwd ?? REPO,
-    encoding: 'utf8',
-    shell: needsShell,
-    stdio: options.quiet ? 'pipe' : 'inherit',
-  })
-  if (result.error) die(`${command} 起不来：${result.error.message}`)
-  if (result.status !== 0 && !options.allowFail) {
-    die(`${command} ${args.join(' ')} 失败（退出码 ${result.status}）`)
+  const retries = options.retries ?? 0
+  let last
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    last = spawnSync(command, args, {
+      cwd: options.cwd ?? REPO,
+      encoding: 'utf8',
+      shell: needsShell,
+      stdio: options.quiet ? 'pipe' : 'inherit',
+    })
+    if (!last.error && last.status === 0) return { status: 0, stdout: last.stdout ?? '', stderr: last.stderr ?? '' }
+    // 只对网络类命令重试：一次抖动不该让发了半截的流程停在中间。
+    if (attempt < retries) sleepSync(2000)
   }
-  return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '' }
+  if (last.error) die(`${command} 起不来：${last.error.message}`)
+  if (last.status !== 0 && !options.allowFail) {
+    die(`${command} ${args.join(' ')} 失败（退出码 ${last.status}）`)
+  }
+  return { status: last.status, stdout: last.stdout ?? '', stderr: last.stderr ?? '' }
+}
+
+/** run() 在同步上下文里，不能 await；用一个阻塞式小睡。 */
+function sleepSync(ms) {
+  const shared = new Int32Array(new SharedArrayBuffer(4))
+  Atomics.wait(shared, 0, 0, ms)
 }
 
 /** 中日韩统一表意文字。正文里出现任何一个都说明这条 release 不是英文的。 */
@@ -116,7 +129,7 @@ async function main() {
   if (dirty) die(`工作区不干净，先处理：\n${dirty}`)
   const localTag = run('git', ['tag', '--list', tag], { quiet: true }).stdout.trim()
   if (localTag) die(`本地已有 tag ${tag}`)
-  const remoteTag = run('git', ['ls-remote', '--tags', 'origin', tag], { quiet: true }).stdout.trim()
+  const remoteTag = run('git', ['ls-remote', '--tags', 'origin', tag], { quiet: true, retries: 2 }).stdout.trim()
   if (remoteTag) die(`远端已有 tag ${tag}`)
 
   // ---- 3. 闸：npm 上还没有这个版本 -------------------------------------
@@ -164,7 +177,7 @@ async function main() {
   run('git', ['commit', '-F', msgFile])
   await fs.rm(msgFile, { force: true })
   run('git', ['tag', '-a', tag, '-m', title])
-  run('git', ['push', 'origin', 'main', tag])
+  run('git', ['push', 'origin', 'main', tag], { retries: 2 })
 
   // ---- 7. 发 npm，并等它真的出现 ---------------------------------------
   console.log('\n[4/7] 发布到 npm')
