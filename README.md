@@ -7,7 +7,7 @@ A persistent download queue for DeepSeek Harness.
 
 > Downloads should not live inside a session.
 
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.en.jpg" alt="DLS" />
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.en.jpg" alt="DLS preview — a persistent download queue for DeepSeek Harness" />
 
 ---
 
@@ -238,11 +238,15 @@ The last two rows are the point: **on a per-connection-throttled host, segmentat
 - [CONTRIBUTING.md](CONTRIBUTING.md) — layout, how to run the tests, what not to touch
 - [SECURITY.md](SECURITY.md) — how to report a vulnerability, and what counts as one
 
+## Screenshots
+
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.zh.jpg" alt="DLS preview — the same banner, in Chinese" />
+
 ## The cast
 
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/core.png" width="180" alt="DLS" />
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/core.png" width="180" alt="DLS preview — the core character" />
 
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.en.jpg" alt="The DLS cast" />
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.en.jpg" alt="DLS screenshot — the cast, and what each character maps to" />
 
 One queue, four faces. The one in the middle is the core — the plugin itself. The other
 four happen to be exactly the four things DLS does to a transfer:

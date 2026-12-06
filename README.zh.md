@@ -7,7 +7,7 @@
 
 > 下载不该活在会话里。
 
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.zh.jpg" alt="DLS" />
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.zh.jpg" alt="DLS 预览 — DSH 的常驻下载队列" />
 
 ---
 
@@ -216,11 +216,15 @@ agent 会调 `download_enqueue` 两次拿到 `J#10` / `J#11`，然后 `download_
 - [CONTRIBUTING.md](CONTRIBUTING.md) —— 代码布局、怎么跑测试、哪些地方别乱动
 - [SECURITY.md](SECURITY.md) —— 漏洞怎么报，什么算漏洞什么不算
 
+## 预览
+
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.en.jpg" alt="DLS 预览 — 同一张宣传图的英文版" />
+
 ## 她们是谁
 
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/core.png" width="180" alt="DLS" />
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/core.png" width="180" alt="DLS 预览 — 核心角色" />
 
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.en.jpg" alt="DLS 的五个人" />
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.en.jpg" alt="DLS 截图 — 五个角色各自对应的机制" />
 
 一个队列，四张脸 —— 中间那个是核心，也就是插件本身；另外四个正好是 DLS 对一次传输做的四件事：
 
