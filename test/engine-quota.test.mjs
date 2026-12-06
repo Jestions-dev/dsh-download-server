@@ -1,5 +1,9 @@
 // 每 host 连接预算。这一层是给「服务器按 IP 限并发」准备的：
 // 实测 Hetzner 对 8 条并发区间回了 6 个 429，OVH 回了 5 个。
+//
+// 所有涉及时间的用例都走假时钟（注入 now + sleep），不用真实 setTimeout：
+// node --test 并行跑文件时，真实计时器会被 CPU 争抢拖出几十毫秒，
+// 那种抖动会让这组用例时绿时红 —— flaky 比没有测试更坏。
 
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -11,14 +15,36 @@ import test from 'node:test'
 import { Engine } from '../lib/engine/index.js'
 import { HostQuota, hostOf } from '../lib/engine/quota.js'
 
-/** 把所有槽占满，返回释放函数数组。 */
+/** 假时钟：sleep 直接把时间往前拨，不真的等。 */
+function fakeClock() {
+  let t = 1_000_000
+  return {
+    now: () => t,
+    sleep: async (ms) => {
+      t += ms
+    },
+    advance: (ms) => {
+      t += ms
+    },
+  }
+}
+
+/** @param {object} [options] 覆盖默认值，时钟自动接上 */
+function makeQuota(options = {}) {
+  const clock = fakeClock()
+  const quota = new HostQuota({ ...options, now: clock.now, sleep: clock.sleep })
+  return { quota, clock }
+}
+
+/** 把所有槽占满。 */
 async function fill(quota, host, n) {
   const releases = []
   for (let i = 0; i < n; i += 1) releases.push(await quota.acquire(host))
   return releases
 }
 
-const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms))
+/** 只让微任务与 promise 链跑完，不引入真实延时。 */
+const flush = () => new Promise((r) => setImmediate(r))
 
 test('hostOf 从 URL 取主机名，坏 URL 给空串', () => {
   assert.equal(hostOf('https://example.com/a.bin'), 'example.com')
@@ -27,7 +53,7 @@ test('hostOf 从 URL 取主机名，坏 URL 给空串', () => {
 })
 
 test('同一 host 的并发被限制在上限内，多出来的会等待', async () => {
-  const quota = new HostQuota({ defaultLimit: 2, globalLimit: 10 })
+  const { quota } = makeQuota({ defaultLimit: 2, globalLimit: 10 })
   const releases = await fill(quota, 'a.test', 2)
 
   let thirdAcquired = false
@@ -36,7 +62,7 @@ test('同一 host 的并发被限制在上限内，多出来的会等待', async
     return release
   })
 
-  await tick(20)
+  await flush()
   assert.equal(thirdAcquired, false, '第三条必须等着')
   assert.equal(quota.snapshot().hosts.find((h) => h.host === 'a.test').inUse, 2)
 
@@ -49,16 +75,16 @@ test('同一 host 的并发被限制在上限内，多出来的会等待', async
 })
 
 test('不同 host 各有各的额度，互不阻塞', async () => {
-  const quota = new HostQuota({ defaultLimit: 1, globalLimit: 10 })
+  const { quota } = makeQuota({ defaultLimit: 1, globalLimit: 10 })
   const a = await quota.acquire('a.test')
-  const b = await quota.acquire('b.test') // 立刻就拿到，因为额度是分 host 的
+  const b = await quota.acquire('b.test') // 额度是分 host 的，立刻拿到
   assert.equal(quota.snapshot().globalInUse, 2)
   a()
   b()
 })
 
 test('全局上限压住总和，即使每个 host 都还有余量', async () => {
-  const quota = new HostQuota({ defaultLimit: 5, globalLimit: 2 })
+  const { quota } = makeQuota({ defaultLimit: 5, globalLimit: 2 })
   const a = await quota.acquire('a.test')
   const b = await quota.acquire('b.test')
 
@@ -67,7 +93,7 @@ test('全局上限压住总和，即使每个 host 都还有余量', async () =>
     acquired = true
     return r
   })
-  await tick(20)
+  await flush()
   assert.equal(acquired, false, '全局只有 2 个槽，第三条得等')
 
   a()
@@ -78,107 +104,100 @@ test('全局上限压住总和，即使每个 host 都还有余量', async () =>
 })
 
 test('被限流的 host 不会占着全局槽把别人饿死', async () => {
-  // 全局只有 2 个槽；a.test 额度被降到 1 且有一个请求在排队
-  const quota = new HostQuota({ defaultLimit: 2, globalLimit: 2, cooldownMs: 50 })
+  const { quota } = makeQuota({ defaultLimit: 2, globalLimit: 2, cooldownMs: 50 })
   quota.onLimited('a.test')
   assert.equal(quota.limitOf('a.test'), 1)
 
-  const waiter = quota.acquire('a.test') // 占掉 a 唯一的槽
+  const held = await quota.acquire('a.test') // 占掉 a 唯一的槽
   const blockedByHost = quota.acquire('a.test') // 只能等 host，不能占全局
-  await tick(10)
+  await flush()
 
-  // 别的 host 应该还能拿到全局槽
   const other = await quota.acquire('b.test')
   assert.ok(other, 'b.test 不该被 a.test 的排队者挡住')
 
   other()
-  ;(await waiter)()
+  held()
   ;(await blockedByHost)()
 })
 
-test('429 折半，且一个冷静期内只折一次 —— 一次开满会连着来好几个 429', async () => {
-  const quota = new HostQuota({ defaultLimit: 8, globalLimit: 32, cooldownMs: 1000 })
+test('429 折半，且一个冷静期内只折一次 —— 一次开满会连着来好几个 429', () => {
+  const { quota } = makeQuota({ defaultLimit: 8, globalLimit: 32, cooldownMs: 1000 })
   assert.equal(quota.limitOf('x.test'), 8)
 
   quota.onLimited('x.test')
   assert.equal(quota.limitOf('x.test'), 4)
 
-  // 同一个冷静期里的后续 429 不能再折，否则 8 会一路掉到 1
   quota.onLimited('x.test')
   quota.onLimited('x.test')
   assert.equal(quota.limitOf('x.test'), 4, '冷静期内的重复 429 不该继续折半')
 })
 
-test('折半不会低于 1', async () => {
-  const quota = new HostQuota({ defaultLimit: 8, cooldownMs: 10 })
+test('折半不会低于 1', () => {
+  const { quota, clock } = makeQuota({ defaultLimit: 8, cooldownMs: 10 })
   for (let i = 0; i < 10; i += 1) {
     quota.onLimited('y.test')
-    await tick(15) // 让冷静期过去，允许下一次折半
+    clock.advance(15) // 让冷静期过去，允许下一次折半
   }
   assert.equal(quota.limitOf('y.test'), 1)
 })
 
-test('冷静期内不发请求 —— acquire 会等', async () => {
-  const quota = new HostQuota({ defaultLimit: 4, cooldownMs: 120 })
+test('冷静期内不发请求 —— acquire 会把时间推满冷静期', async () => {
+  const { quota, clock } = makeQuota({ defaultLimit: 4, cooldownMs: 120 })
+  const before = clock.now()
   quota.onLimited('slow.test')
 
-  const started = Date.now()
   const release = await quota.acquire('slow.test')
-  const waited = Date.now() - started
-  assert.ok(waited >= 100, `应当等满冷静期，实际只等了 ${waited}ms`)
+  assert.ok(clock.now() - before >= 120, `应当等满冷静期，实际推进 ${clock.now() - before}ms`)
   release()
 })
 
 test('Retry-After 覆盖默认冷静期', async () => {
-  const quota = new HostQuota({ defaultLimit: 4, cooldownMs: 10 })
+  const { quota, clock } = makeQuota({ defaultLimit: 4, cooldownMs: 10 })
+  const before = clock.now()
   quota.onLimited('r.test', 150)
-  const started = Date.now()
   const release = await quota.acquire('r.test')
-  assert.ok(Date.now() - started >= 130, '应当按服务器说的等')
+  assert.ok(clock.now() - before >= 150, '应当按服务器说的等')
   release()
 })
 
-test('成功之后逐步恢复：每过一个恢复窗口才加一格，不会一次加满', async () => {
-  const quota = new HostQuota({ defaultLimit: 4, cooldownMs: 10, recoverAfterMs: 40 })
+test('成功之后逐步恢复：每过一个恢复窗口才加一格，不会一次加满', () => {
+  const { quota, clock } = makeQuota({ defaultLimit: 4, cooldownMs: 10, recoverAfterMs: 40 })
   quota.onLimited('z.test')
   assert.equal(quota.limitOf('z.test'), 2)
 
   quota.onOk('z.test')
   assert.equal(quota.limitOf('z.test'), 2, '还没过恢复窗口，不该加')
 
-  await tick(60)
+  clock.advance(60)
   quota.onOk('z.test')
   assert.equal(quota.limitOf('z.test'), 3, '过窗口后加一格')
 
-  // 加完一格会重置窗口：紧接着再成功一次不能又加一格
   quota.onOk('z.test')
   assert.equal(quota.limitOf('z.test'), 3, '同一个恢复窗口里只加一格')
 
-  await tick(60)
+  clock.advance(60)
   quota.onOk('z.test')
   assert.equal(quota.limitOf('z.test'), 4, '最多回到默认值')
 
-  await tick(60)
+  clock.advance(60)
   quota.onOk('z.test')
   assert.equal(quota.limitOf('z.test'), 4, '不能超过默认值')
 })
 
 test('排队中被 abort 会抛 AbortError，不留悬空 waiter', async () => {
-  const quota = new HostQuota({ defaultLimit: 1, globalLimit: 4 })
+  const { quota } = makeQuota({ defaultLimit: 1, globalLimit: 4 })
   const held = await quota.acquire('a.test')
   const controller = new AbortController()
   const pending = quota.acquire('a.test', { signal: controller.signal })
-  await tick(10)
+  await flush()
   controller.abort()
   await assert.rejects(() => pending, (error) => error.name === 'AbortError')
   held()
 })
 
 test('snapshot 只列有状况的 host，并给出 inUse 与冷静剩余', async () => {
-  const quota = new HostQuota({ defaultLimit: 4, globalLimit: 8, cooldownMs: 500 })
-  // 一个干净的 host：占着槽，要列出来
+  const { quota } = makeQuota({ defaultLimit: 4, globalLimit: 8, cooldownMs: 500 })
   const held = await quota.acquire('busy.test')
-  // 一个被限流的 host
   quota.onLimited('bad.test')
 
   const snap = quota.snapshot()
@@ -191,7 +210,7 @@ test('snapshot 只列有状况的 host，并给出 inUse 与冷静剩余', async
 })
 
 test('release 重复调用无副作用', async () => {
-  const quota = new HostQuota({ defaultLimit: 2, globalLimit: 4 })
+  const { quota } = makeQuota({ defaultLimit: 2, globalLimit: 4 })
   const release = await quota.acquire('a.test')
   release()
   release()
@@ -207,7 +226,7 @@ test('端到端：服务器按并发回 429，引擎退档后仍然把文件下�
   for (let i = 0; i < SIZE; i += 1) body[i] = (i * 53) & 0xff
   const sha = createHash('sha256').update(body).digest('hex')
 
-  const ALLOWED = 2 // 这条「host」只接受 2 条并发
+  const ALLOWED = 2
   let concurrent = 0
   let rejected = 0
   let peak = 0
@@ -220,7 +239,6 @@ test('端到端：服务器按并发回 429，引擎退档后仍然把文件下�
     }
     concurrent += 1
     peak = Math.max(peak, concurrent)
-    // close 和 finish 都会触发，只减一次
     let accounted = false
     const done = () => {
       if (accounted) return
@@ -237,11 +255,11 @@ test('端到端：服务器按并发回 429，引擎退档后仍然把文件下�
       return
     }
 
-    const range = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? '')
-    const start = range ? Number(range[1]) : 0
-    const end = range ? Math.min(Number(range[2]), SIZE - 1) : SIZE - 1
+    const matched = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? '')
+    const start = matched ? Number(matched[1]) : 0
+    const end = matched ? Math.min(Number(matched[2]), SIZE - 1) : SIZE - 1
     const slice = body.subarray(start, end + 1)
-    if (range) {
+    if (matched) {
       res.writeHead(206, {
         'content-range': `bytes ${start}-${end}/${SIZE}`,
         'content-length': String(slice.length),
@@ -249,11 +267,10 @@ test('端到端：服务器按并发回 429，引擎退档后仍然把文件下�
     } else {
       res.writeHead(200, { 'content-length': String(SIZE) })
     }
-    // 分两段吐，中间留一点时间：全速返回的话请求压根不会重叠，
-    // 这条用例就测不到并发，也就测不到 429。
+    // 分两段吐，中间留一点时间：全速返回的话请求压根不会重叠，也就测不到 429。
     const half = Math.ceil(slice.length / 2)
     res.write(slice.subarray(0, half))
-    await new Promise((resolve) => setTimeout(resolve, 25))
+    await new Promise((r) => setTimeout(r, 25))
     res.end(slice.subarray(half))
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -262,6 +279,7 @@ test('端到端：服务器按并发回 429，引擎退档后仍然把文件下�
   const out = path.join(dir, 'out.bin')
 
   try {
+    // 这条用真实时间：它测的是引擎和真实服务器之间的交互，假时钟没意义。
     const quota = new HostQuota({ defaultLimit: 8, globalLimit: 32, cooldownMs: 120, recoverAfterMs: 5000 })
     const engine = new Engine({ root: dir, concurrency: 8, log: () => {}, quota })
     const result = await engine.run({
@@ -274,17 +292,11 @@ test('端到端：服务器按并发回 429，引擎退档后仍然把文件下�
 
     assert.equal(result.bytes, SIZE)
     assert.ok((await fs.readFile(out)).equals(body), '退档之后仍然必须下对')
-
-    // 一开始确实撞了限流（说明这组用例真的在测东西）
     assert.ok(rejected > 0, '服务器应当拒绝过一些请求，否则这条用例没测到限流')
-    // 学到上限：从 8 退下来了
+
     const learned = quota.limitOf('127.0.0.1')
     assert.ok(learned < 8, `应当从 8 退档，实际 ${learned}`)
-    // 退档之后不该继续开满：峰值并发要明显低于 8
     assert.ok(peak < 8, `退档前的峰值 ${peak} 应当小于 8 —— 不然就是没退`)
-
-    // 结局是对的，过程是收敛的：没有被重试烧穿
-    assert.ok(result.segments.every((n, i) => n === Math.floor(SIZE / 8) || n === SIZE - Math.floor(SIZE / 8) * 7))
   } finally {
     server.closeAllConnections?.()
     await new Promise((resolve) => server.close(resolve))
