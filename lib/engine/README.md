@@ -8,10 +8,11 @@
 segments.js   进度模型：切法签名 + 每段下了多少          （纯逻辑，不碰 IO）
 store.js      part 文件、原子布局、顺序拼接              （只碰磁盘）
 fetcher.js    一次 HTTP 请求对不对                       （只碰网络）
+quota.js      每 host 连接预算：429 退档、冷静、恢复      （只算配额，不发请求）
 index.js      协调器：谁先谁后、失败了怎么办、校验         （不碰字节细节）
 ```
 
-依赖方向是单向的：`index → {fetcher, store, segments}`，其余互不认识。
+依赖方向是单向的：`index → {fetcher, store, segments, quota}`，其余互不认识。
 **改任何一块之前先看这个方向** —— 跨层调用是这套东西最容易烂掉的地方。
 
 ## 四条不变量
@@ -60,9 +61,34 @@ set.adoptDiskLengths(await store.lengths(count))   // 磁盘覆盖簿记
 | `total-mismatch` | 总长变了，文件被替换 | 整个 job `file-changed`，不用旧段拼新文件 |
 | `stall` | 读超时 | 重试（可能换源） |
 | `slow` | 窗口速率持续偏低 | 重试（可能换源） |
-| `http` | 其它状态码 | 重试 / 换源 |
+| `http` | 其它状态码，带 `status` | 重试 / 换源；`status === 429` 额外触发配额退档 |
 
 协调器级错误：`segment-exhausted`（某段试满次数）、`file-changed`、`content-mismatch`（sha256 不符）、`stream-failed`（单流兜底也失败）。
+
+## per-host 配额（quota.js）
+
+起因是实测：**服务器按 IP 限并发**。Hetzner 对 8 条并发区间回了 6 个 429，OVH 回了 5 个。无脑开满等于白丢请求。
+
+```
+全局信号量    3 个 job × 8 条 = 24，没有全局上限时更多 job 就是更多连接
+每 host 池    每条 host 一个上限，被 429 教过就记住
+```
+
+三条不能动的规矩：
+
+```
+① 先占 host 槽，再占全局槽
+   反过来，一个被限流的 host 上排队的请求会握着全局槽把别的站点饿死
+
+② 429 折半，但同一个冷静期内只折一次
+   一次开满会同时回来好几个 429；每个都折的话 8 会一路掉到 1，比真实上限还低
+
+③ 恢复是每过一个窗口加一格，不是冷静期一过就加满
+   否则就是「撞限流 → 退 → 加满 → 再撞」
+```
+
+学到的上限**不持久化**，重启归零 —— 临时故障不该变成永久拉黑，和镜像冷却是同一个取舍。
+`download_status` 的 `quota` 字段能看到每条 host 当前的上限、占用和冷静剩余。
 
 ## 两个容易踩的坑（都踩过）
 
@@ -78,6 +104,7 @@ set.adoptDiskLengths(await store.lengths(count))   // 磁盘覆盖簿记
 test/engine-segments.test.mjs     18 例   切段、进度、恢复、垃圾判定
 test/engine-store.test.mjs        16 例   原子写、偏移核对、拼接拒绝残缺
 test/engine-fetcher.test.mjs      16 例   六种坏服务器 + 两套检测
+test/engine-quota.test.mjs        14 例   配额规则 + 端到端退档
 test/engine-coordinator.test.mjs  12 例   端到端、重试、续传、换文件、单流
 ```
 
@@ -86,9 +113,7 @@ test/engine-coordinator.test.mjs  12 例   端到端、重试、续传、换文�
 ## 还没做
 
 ```
-per-host 配额（429 探测 + 槽池）      v2.0 第 6 项
-源归因（哪条 URL 交付了哪些字节）      v2.0 第 5 项
-续传门（length + ETag + Last-Modified）v2.0 第 3 项，部分在 total-mismatch 里
-代理（env proxy）                    v2.1
-接进 queue.js 替换 transport          v2.0 第 7 项
+续传门（ETag / Last-Modified 比对）    目前只有总长不一致的检测
+源归因（哪条 URL 交付了哪些字节）       segment-start 记了 URL，没有汇总进 status
+代理（env proxy）                     v2.1
 ```
