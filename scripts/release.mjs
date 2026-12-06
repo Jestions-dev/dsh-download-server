@@ -45,26 +45,55 @@ function note(message) {
  * @param {{ cwd?: string, quiet?: boolean, allowFail?: boolean, retries?: number }} [options]
  */
 function run(command, args, options = {}) {
+  const first = attempt(command, args, options)
+  if (first.status === 0 || first.error || options.allowFail) return first
+
+  // git 的网络命令有个常见的坑：全局 `http.proxy` 指向一个已经不开的端口。
+  // 那种情况下直连往往反而通（本机就是这样：换网卡后代理换了端口，git 配置还指着老地址）。
+  // 只在错误明确是「连不上代理」时才回退，别把真正的认证/权限问题也吞掉。
+  const proxyLookup = /could not connect|failed to connect|unable to access/i.test(first.stderr)
+  if (command === 'git' && proxyLookup) {
+    console.warn('  ! git 走代理连不上，改用直连重试')
+    return attempt(command, args, {
+      ...options,
+      prefix: ['-c', 'http.proxy=', '-c', 'https.proxy='],
+      retries: options.retries ?? 1,
+    })
+  }
+  return die(`${command} ${args.join(' ')} 失败（退出码 ${first.status}）`)
+}
+
+/**
+ * 一次执行，带重试。`prefix` 用来看把 `-c ...` 插在子命令前面。
+ * @param {string} command
+ * @param {string[]} args
+ * @param {{ cwd?: string, quiet?: boolean, retries?: number, prefix?: string[] }} [options]
+ */
+function attempt(command, args, options = {}) {
   // Windows 从 Node 18.20/20.12 起不允许直接 spawn `.cmd`（CVE-2024-27980 的修复）。
   const needsShell = process.platform === 'win32' && command.toLowerCase().endsWith('.cmd')
+  const finalArgs = options.prefix ? [...options.prefix, ...args] : args
   const retries = options.retries ?? 0
   let last
-  for (let attempt = 0; attempt <= retries; attempt += 1) {
-    last = spawnSync(command, args, {
+  for (let i = 0; i <= retries; i += 1) {
+    last = spawnSync(command, finalArgs, {
       cwd: options.cwd ?? REPO,
       encoding: 'utf8',
       shell: needsShell,
       stdio: options.quiet ? 'pipe' : 'inherit',
     })
-    if (!last.error && last.status === 0) return { status: 0, stdout: last.stdout ?? '', stderr: last.stderr ?? '' }
-    // 只对网络类命令重试：一次抖动不该让发了半截的流程停在中间。
-    if (attempt < retries) sleepSync(2000)
+    if (!last.error && last.status === 0) {
+      return { status: 0, stdout: last.stdout ?? '', stderr: last.stderr ?? '', error: undefined }
+    }
+    if (i < retries) sleepSync(2000)
   }
-  if (last.error) die(`${command} 起不来：${last.error.message}`)
-  if (last.status !== 0 && !options.allowFail) {
-    die(`${command} ${args.join(' ')} 失败（退出码 ${last.status}）`)
+  if (last.error) return { status: 1, stdout: '', stderr: '', error: last.error }
+  return {
+    status: last.status ?? 1,
+    stdout: last.stdout ?? '',
+    stderr: last.stderr ?? '',
+    error: undefined,
   }
-  return { status: last.status, stdout: last.stdout ?? '', stderr: last.stderr ?? '' }
 }
 
 /** run() 在同步上下文里，不能 await；用一个阻塞式小睡。 */
