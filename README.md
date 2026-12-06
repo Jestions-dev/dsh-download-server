@@ -2,12 +2,12 @@
 
 English | [中文](README.zh.md)
 
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/core.jpg" width="128" align="right" alt="DLS" />
-
 **DLS** — DSH Download Server
 A persistent download queue for DeepSeek Harness.
 
 > Downloads should not live inside a session.
+
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.en.jpg" alt="DLS" />
 
 ---
 
@@ -169,6 +169,8 @@ The last row is the point: **on a per-connection-throttled host, segmentation be
 - [SECURITY.md](SECURITY.md) — how to report a vulnerability, and what counts as one
 
 ## The cast
+
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/core.jpg" width="180" alt="DLS" />
 
 <img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.jpg" alt="The DLS cast" />
 

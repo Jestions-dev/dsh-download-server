@@ -2,12 +2,12 @@
 
 [English](README.md) | 中文
 
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/core.jpg" width="128" align="right" alt="DLS" />
-
 **DLS** — DSH Download Server
 大肥鱼自己的下载服务器插件
 
 > 下载不该活在会话里。
+
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.zh.jpg" alt="DLS" />
 
 ---
 
@@ -168,6 +168,8 @@ agent 会调 `download_enqueue` 两次拿到 `J#10` / `J#11`，然后 `download_
 - [SECURITY.md](SECURITY.md) —— 漏洞怎么报，什么算漏洞什么不算
 
 ## 她们是谁
+
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/core.jpg" width="180" alt="DLS" />
 
 <img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.jpg" alt="DLS 的五个人" />
 
