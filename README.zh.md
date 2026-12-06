@@ -14,6 +14,10 @@
 [![GitHub star](https://img.shields.io/github/stars/Jestions-dev/dsh-download-server)](https://github.com/Jestions-dev/dsh-download-server/stargazers)
 [![许可证](https://img.shields.io/npm/l/dsh-dl-server)](LICENSE)
 
+![DSH 插件](https://img.shields.io/badge/DSH-plugin-2B2B3D)
+![aria2 可选](https://img.shields.io/badge/aria2-optional-D97757)
+![白饭供能](https://img.shields.io/badge/%E7%99%BD%E9%A5%AD-powered-EBCB8B?labelColor=2B2B3D)
+
 <img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.zh.jpg" alt="DLS 预览 — DSH 的常驻下载队列" />
 
 ---

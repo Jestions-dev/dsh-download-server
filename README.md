@@ -14,6 +14,10 @@ A persistent download queue for DeepSeek Harness.
 [![GitHub stars](https://img.shields.io/github/stars/Jestions-dev/dsh-download-server)](https://github.com/Jestions-dev/dsh-download-server/stargazers)
 [![license](https://img.shields.io/npm/l/dsh-dl-server)](LICENSE)
 
+![dsh plugin](https://img.shields.io/badge/DSH-plugin-2B2B3D)
+![aria2 optional](https://img.shields.io/badge/aria2-optional-D97757)
+![powered by rice](https://img.shields.io/badge/rice-powered-EBCB8B?labelColor=2B2B3D)
+
 <img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.en.jpg" alt="DLS preview — a persistent download queue for DeepSeek Harness" />
 
 ---
