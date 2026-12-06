@@ -9,6 +9,17 @@ A persistent download queue for DeepSeek Harness.
 
 ---
 
+> **v2 is in development.**
+> `lib/engine/` — a self-contained segmented HTTP engine — is in the repository but
+> **is not wired into the download path yet**. Behaviour is still identical to 0.4.1:
+> transfers go through aria2, or the single-stream fallback when it is missing.
+> Do not expect the engine to affect anything you install today.
+>
+> The frozen scope is in [SPEC-v2.md](SPEC-v2.md); the engine's invariants and error
+> handling are in [lib/engine/README.md](lib/engine/README.md).
+
+---
+
 ## Install
 
 ### From the UI (recommended)
