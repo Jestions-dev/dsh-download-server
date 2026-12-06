@@ -8,3 +8,7 @@ Thumbs.db
 # 一次性的实测探针（性能/落盘/keep-alive 那些小脚本）。留着可复现，
 # 但绝不进包 —— 它们不是插件的一部分。
 _dsh_probe/
+
+# 打包产物：scripts/pack-engine.mjs 把 lib/engine/ 复制到系统临时目录打成 npm 包，
+# 再把 tgz 复制回这里。放临时目录是为了不让 node --test 把副本再跑一遍。
+dist/
