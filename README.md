@@ -11,7 +11,7 @@ A persistent download queue for DeepSeek Harness.
 
 ---
 
-> **v2 is in progress — see [New in 0.5.0 – 0.5.5](#new-in-050--055).**
+> **v2 is in progress — see [New in 0.5.x](#new-in-05x).**
 > The transport layer was replaced by DLS's own segmented engine; aria2 is now an optional,
 > lazily started fallback. Still missing from v2: proxy resilience and torrents.
 >
@@ -28,12 +28,12 @@ A persistent download queue for DeepSeek Harness.
 Settings → Plugins → Install a third-party plugin → Add plugin
 ```
 
-Type **`dsh-dl-server@0.5.5`**, confirm, then **restart DSH once**.
+Type **`dsh-dl-server@0.5.6`**, confirm, then **restart DSH once**.
 
 ### From the command line
 
 ```sh
-dsh plugin add dsh-dl-server@0.5.5
+dsh plugin add dsh-dl-server@0.5.6
 ```
 
 > **Pin the version.** `0.1.0` declared `@deepseek-ai/dsh-storage-domain` as a regular dependency, so pnpm installed a second copy inside the plugin; the injected service then no longer matched the host and the plugin never mounted (every service stayed `pending`). `0.1.1` moves it to `peerDependencies`.
@@ -45,11 +45,12 @@ dsh plugin add dsh-dl-server@0.5.5
 
 **Requires DSH 0.2.1-rc.5 or newer.**
 
-**aria2 is optional.** Segmented downloads come from DLS's own engine now; aria2 is only a
-fallback and is started lazily the first time something actually needs it. Nothing has to be
-installed for transfers to work, and nothing is spent on a daemon that sits idle.
+**aria2 is optional — and genuinely reachable.** Segmented downloads come from DLS's own engine, so
+nothing has to be installed. If you do have aria2 and want one specific job to use it (an escape
+hatch for a file the engine mishandles), pass `channel: "aria2"` to `download_enqueue`. The daemon
+starts on first use and stays off otherwise.
 
-If you want the fallback anyway:
+If you want that option available:
 
 | Platform | Install aria2 |
 | --- | --- |
@@ -128,7 +129,7 @@ download_enqueue  urls=[...]  dest=...  headers={"Referer": "https://www.bilibil
 
 Resume still works: headers are persisted with the job, so a download interrupted by a DSH restart sends them again.
 
-## New in 0.5.0 – 0.5.5
+## New in 0.5.x
 
 The transport was replaced. `lib/engine/` is a self-contained segmented HTTP engine — no external
 binary, no daemon, no build step. `aria2` survives only as a lazily started fallback.
@@ -144,6 +145,7 @@ binary, no daemon, no build step. `aria2` survives only as a lazily started fall
 | **Source attribution** | Each host's delivered bytes, successes and failures are recorded and survive a restart — so "which mirror was actually carrying this file" is answerable. |
 | **Failure codes** | `failures: { code: count }` plus `lastFailure`, on `download_status`. A pile of `429`s means rate limiting; a pile of `stall`s means the line went quiet. |
 | **Cancelling cleans up** | Cancelling removes that job's `.part` directory rather than leaving hundreds of megabytes nothing will ever reuse. |
+| **aria2 as an opt-in channel** | `download_enqueue … channel: "aria2"` hands one job to `aria2c` when one is installed; without it the job falls back to the engine and says so in the log instead of failing. The small-file rule also stopped promising connections it cannot create: connections now derive from how many 1 MB pieces the file actually has, so an 8 MB file gets 8, not 16. |
 | **No mirror for GitHub** | GitHub Releases and `raw.githubusercontent.com` deliberately get **no** fallback. The institutional mirrors that exist cannot be mapped mechanically, and the personal reverse proxies that used to fill the gap both died inside a year. Mirror hosts that stop answering are also remembered and skipped, so one dead mirror costs one probe, not one per job. |
 
 Two defaults changed:
@@ -208,8 +210,9 @@ The last two rows are the point: **on a per-connection-throttled host, segmentat
 - **Ownership is per session.** Any session on the machine can *see* every job; only the owner can mutate one.
 - **`cleanup(scope="all")` deletes files.** The default `allWithoutFiles` only drops records.
 - **Checkpoints live in DSH storage**, not as lock files dropped into your home directory — the plugin does not depend on `TMPDIR` or the working directory.
-- **When aria2 is unavailable** nothing degrades — the engine is the default transport. aria2 is a
-  fallback that starts only if a transfer asks for it.
+- **When aria2 is unavailable** nothing degrades — the engine is the default transport. aria2 is an
+  opt-in channel (`channel: "aria2"` on a job, or `channel: "aria2"` in the config); asking for it
+  on a machine without it falls back to the engine and says so, rather than failing the job.
 - **Segmentation is not always a win.** A host that counts concurrent ranges per IP will answer
   `429`; the per-host budget backs off automatically, but a download from such a host ends up
   slower than its line would suggest. That is the host's rule, not a bug.
@@ -257,7 +260,7 @@ The roadmap names product stages (`v1`, `v1.1`, `v1.2`, `v1.3`, `v2`); npm versi
 | `0.3.x` | v1.2 | queue de-duplication / mirror self-verification | released |
 | `0.4.x` | v1.3 | custom request headers (`Referer` / `Cookie` / `User-Agent`) on every attempt, validated at enqueue, redacted in output | released |
 | `0.4.1` | patch | missing aria2 is now a loud, actionable warning instead of a silent speed cliff; `download_status` reports the channel | released |
-| `0.5.x` | v2 part 1 | own segmented engine takes over transfers / aria2 becomes a lazy fallback / per-host concurrency budget / resume gate / source attribution | released (`0.5.5`) |
+| `0.5.x` | v2 part 1 | own segmented engine takes over transfers / aria2 becomes a lazy fallback / per-host concurrency budget / resume gate / source attribution | released (`0.5.6`) |
 | `1.0.0` | v2 | proxy resilience / torrents | in progress |
 | `1.1.x` | v3 | user panel + callbacks into the agent | planned |
 

@@ -111,12 +111,21 @@ test('mirror expansion leaves unknown hosts alone', () => {
 
 // ---------------------------------------------------------------- ⑥ sizing
 
-test('transfer planner scales connections with the file size', () => {
+test('transfer planner 按能切几片定连接数，不按大小分档', () => {
   assert.deepEqual(planTransfer(500 * 1024), { connections: 1, direct: true }, 'tiny files skip aria2')
-  assert.deepEqual(planTransfer(4 * MB), { connections: 4, direct: false })
   assert.deepEqual(planTransfer(50 * MB), { connections: 16, direct: false })
   assert.deepEqual(planTransfer(-1), { connections: 8, direct: false }, 'unknown size stays conservative')
   assert.deepEqual(planTransfer(50 * MB, 4), { connections: 4, direct: false }, 'the cap is honoured')
+})
+
+test('8 MB 的文件只给 8 条 —— aria2 的 min-split-size 是 1 MB，要 16 条也切不出来', () => {
+  // 曾经是「≥8 MB → 16 条」，而 8 MB 最多切 8 片，报告里的 16 从来没兑现过。
+  assert.deepEqual(planTransfer(8 * MB), { connections: 8, direct: false })
+  assert.deepEqual(planTransfer(9 * MB), { connections: 9, direct: false }, '9 MB 能切 9 片')
+  assert.deepEqual(planTransfer(12 * MB), { connections: 12, direct: false })
+  assert.deepEqual(planTransfer(20 * MB), { connections: 16, direct: false }, '超过上限就给上限')
+  // 1–2 MB 只切得出 1 片，那就别惊动 aria2
+  assert.deepEqual(planTransfer(1.5 * MB), { connections: 1, direct: true })
 })
 
 // ------------------------------------------------------------ ① disk budget

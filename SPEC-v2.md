@@ -147,7 +147,7 @@ curl_cffi                自带 3.92 MB libcurl-impersonate DLL，解决我们�
 | 6 | 校验失败后 416 死锁 | 已修（实测复现后修） |
 | 7 | 续传无「还是同一个文件吗」的门 | 已修（`probeSource` + `sameSource`，v2.0 第 3 项） |
 | 8 | 镜像表两条失效（`raw.gitmirror.com` NXDOMAIN，`ghproxy.net` DNS 被污染） | 已修（2026-12-06）。复核后发现两条都不是本地污染，是域名真的没了（权威 DNS 无 A 记录，`gitmirror.com` 连主域名都没了）。两条都是个人免费反代，删掉不替换——GitHub Releases / raw 没有够格的机构镜像（TUNA 的 `github-release/` 按 release 标题组织，拿不到 tag→标题映射）。镜像策略改为「只收社区/知名企业/知名大学」，并加了死镜像记忆 |
-| 9 | `planTransfer` 的「≥8 MB → 16 连接」在 8–16 MB 永远兑现不了 | 已废（引擎走 `decideCount` 按 1 MB 反推段数；`planTransfer` 只剩「没有引擎时才走」的兜底路径，生产不经过） |
+| 9 | `planTransfer` 的「≥8 MB → 16 连接」在 8–16 MB 永远兑现不了 | 已修（2026-12-06）。改成按 `min-split-size=1M` 反推：`connections = min(cap, floor(size / 1MB))`，8 MB 给 8 条而不是 16 条，1–2 MB 直接走单流。顺带发现更要紧的一件事：`transfer()` 只在没有引擎时才被调用，而插件永远构造引擎——**aria2 整条路不可达**，README 却承诺它是懒启动兜底。现在 `channel: "auto" \| "aria2"` 让它成了真的可选通道，缺 aria2 时退回引擎并记日志 |
 
 ---
 
