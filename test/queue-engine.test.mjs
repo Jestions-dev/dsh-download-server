@@ -345,6 +345,36 @@ test('完成之后 part 目录被清掉，不把文件在盘上留两份', async
   }
 })
 
+test('取消会删掉该 job 的 part 目录 —— 否则那几百 MB 谁也用不上', async () => {
+  const srv = await serve(SLOW)
+  const dir = await scratch()
+  const out = path.join(dir, 'out.bin')
+  try {
+    const queue = makeQueue(memoryDomain(), { root: dir })
+    await queue.recover()
+    const job = await queue.enqueue({ urls: [srv.url], destPath: out, connections: 2 }, caller())
+
+    const deadline = Date.now() + 10000
+    for (;;) {
+      const view = queue.get(job.id)
+      if (view && view.bytesDone > 0) break
+      if (Date.now() > deadline) break
+      await tick(20)
+    }
+    // 一旦动起来，磁盘上就该有 part
+    assert.equal(await exists(path.join(dir, '.dls-parts', 'j1')), true, '刚开始下就该有 part 目录')
+
+    const canceled = await queue.cancel(job.id, caller())
+    assert.equal(canceled.state, 'canceled')
+    assert.equal(await exists(path.join(dir, '.dls-parts', 'j1')), false, '取消必须把 part 一起删掉')
+    assert.equal(await exists(out), false, '成品路径也不能留半截')
+    await queue.close()
+  } finally {
+    await srv.close()
+    await fs.rm(dir, { recursive: true, force: true })
+  }
+})
+
 // ---------------------------------------------------------------- 校验
 
 test('sha256 不匹配 → content-mismatch，坏文件被删而不是交付', async () => {

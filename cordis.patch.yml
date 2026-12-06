@@ -1,10 +1,17 @@
 # dsh-dl-server bundle patch
+#
+# NOTE: values here WIN over the DEFAULTS object in lib/index.js. Changing a
+# default in only one of the two places does nothing visible — this file is what
+# a fresh install actually runs with.
 - insert:
     - id: dsh-dl-server
       name: 'dsh-dl-server'
       config:
         maxConcurrentJobs: 3
-        connectionsPerJob: 16
+        # 8, not 16. Real hosts treat concurrent ranges per IP as abuse: Hetzner
+        # answered 429 for 6 of 8 ranges, OVH for 5. Ask for more per job via the
+        # download_enqueue `connections` argument when the source can take it.
+        connectionsPerJob: 8
         aria2Path: ''
         aria2Port: 16801
         speedLimitKbps: 0
