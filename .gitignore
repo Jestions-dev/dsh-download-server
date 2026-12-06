@@ -4,3 +4,7 @@ node_modules/
 Thumbs.db
 .dsh/
 *.tgz
+
+# 一次性的实测探针（性能/落盘/keep-alive 那些小脚本）。留着可复现，
+# 但绝不进包 —— 它们不是插件的一部分。
+_dsh_probe/
