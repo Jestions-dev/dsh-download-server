@@ -62,6 +62,30 @@ set.adoptDiskLengths(await store.lengths(count))   // 磁盘覆盖簿记
 | `stall` | 读超时 | 重试（可能换源） |
 | `slow` | 窗口速率持续偏低 | 重试（可能换源） |
 | `http` | 其它状态码，带 `status` | 重试 / 换源；`status === 429` 额外触发配额退档 |
+| `content-encoding` | 服务器硬压（gzip/br），不是 identity | 重试 / 换源。**绝不能把这些字节当正文写** |
+
+## 压缩与 Range 不兼容（`content-encoding`）
+
+**每个请求都必须带 `accept-encoding: identity`。** 这不是优化，是正确性要求。
+
+实测 `raw.githubusercontent.com`（2026-12-06）：
+
+```
+HEAD  + gzip        → Content-Length: 222528, Content-Encoding: gzip
+HEAD  + identity    → Content-Length: 956452
+GET   + Range + gzip→ Content-Range: bytes 0-99/222528
+```
+
+分母变小了，说明 **Range 的偏移落在压缩流上**。按偏移取回来顺序拼接，
+得到的是一个 `.bin` 文件名的 gzip 正文：长度对、内容错，正是三条底线里的第一条。
+
+Node 的 `fetch` 默认发 `accept-encoding: gzip, deflate`，所以这条得显式压掉，
+三处都要：`fetcher.js`（取段）、`index.js` 的 `probeSource`（探测）、
+`transport.js` 的 `#probeHead` 与直连兜底。**探测端和取段端必须一致** ——
+否则两边算出的总长不同，会被误判成「远端换了文件」。
+
+发现它的经过：GitHub raw 的下载一直报 `file-changed`，
+而那个 URL 的 HEAD / Range 单独看都是标准的 956452。
 
 协调器级错误：`segment-exhausted`（某段试满次数）、`file-changed`、`content-mismatch`（sha256 不符）、`stream-failed`（单流兜底也失败）。
 

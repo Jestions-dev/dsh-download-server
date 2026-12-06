@@ -135,7 +135,7 @@ curl_cffi                自带 3.92 MB libcurl-impersonate DLL，解决我们�
 
 ---
 
-## 6. 现网缺陷（9 条，全部已处理）
+## 6. 现网缺陷（10 条，全部已处理）
 
 | # | 缺陷 | 状态 |
 |---|---|---|
@@ -148,6 +148,7 @@ curl_cffi                自带 3.92 MB libcurl-impersonate DLL，解决我们�
 | 7 | 续传无「还是同一个文件吗」的门 | 已修（`probeSource` + `sameSource`，v2.0 第 3 项） |
 | 8 | 镜像表两条失效（`raw.gitmirror.com` NXDOMAIN，`ghproxy.net` DNS 被污染） | 已修（2026-12-06）。复核后发现两条都不是本地污染，是域名真的没了（权威 DNS 无 A 记录，`gitmirror.com` 连主域名都没了）。两条都是个人免费反代，删掉不替换——GitHub Releases / raw 没有够格的机构镜像（TUNA 的 `github-release/` 按 release 标题组织，拿不到 tag→标题映射）。镜像策略改为「只收社区/知名企业/知名大学」，并加了死镜像记忆 |
 | 9 | `planTransfer` 的「≥8 MB → 16 连接」在 8–16 MB 永远兑现不了 | 已修（2026-12-06）。改成按 `min-split-size=1M` 反推：`connections = min(cap, floor(size / 1MB))`，8 MB 给 8 条而不是 16 条，1–2 MB 直接走单流。顺带发现更要紧的一件事：`transfer()` 只在没有引擎时才被调用，而插件永远构造引擎——**aria2 整条路不可达**，README 却承诺它是懒启动兜底。现在 `channel: "auto" \| "aria2"` 让它成了真的可选通道，缺 aria2 时退回引擎并记日志 |
+| 10 | **压缩与 Range 不兼容 → 静默损坏**（2026-12-06 真机发现） | 已修。Node 的 fetch 默认发 `accept-encoding: gzip`，而服务器压缩后 `Content-Range` 的分母是**压缩流**的长度（实测 raw.githubusercontent.com：gzip 时 222528，identity 时 956452）。按压缩偏移拼出来的文件长度对、内容错。三处请求（取段 / 探测 / 直连兜底）全部强制 `accept-encoding: identity`，并在收到压缩正文时抛 `content-encoding` 而不是写入。发现经过：GitHub raw 的下载一直报 `file-changed`，而单独看 HEAD 和 Range 都是标准的 |
 
 ---
 

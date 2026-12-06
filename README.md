@@ -28,12 +28,12 @@ A persistent download queue for DeepSeek Harness.
 Settings → Plugins → Install a third-party plugin → Add plugin
 ```
 
-Type **`dsh-dl-server@0.5.6`**, confirm, then **restart DSH once**.
+Type **`dsh-dl-server@0.5.7`**, confirm, then **restart DSH once**.
 
 ### From the command line
 
 ```sh
-dsh plugin add dsh-dl-server@0.5.6
+dsh plugin add dsh-dl-server@0.5.7
 ```
 
 > **Pin the version.** `0.1.0` declared `@deepseek-ai/dsh-storage-domain` as a regular dependency, so pnpm installed a second copy inside the plugin; the injected service then no longer matched the host and the plugin never mounted (every service stayed `pending`). `0.1.1` moves it to `peerDependencies`.
@@ -218,6 +218,9 @@ The last two rows are the point: **on a per-connection-throttled host, segmentat
   slower than its line would suggest. That is the host's rule, not a bug.
 - **A file replaced on the server mid-download is detected**, so you get a restart instead of a
   file that is the right length and the wrong content.
+- **Compression is refused on purpose.** Every request asks for `accept-encoding: identity`. A
+  server that compresses reports byte ranges over the *compressed* stream, so splicing those ranges
+  yields a file with the right length and the wrong content.
 - **GitHub downloads have exactly one source.** No fallback mirror is added for
   `github.com/…/releases/` or `raw.githubusercontent.com` — the table carries institutional
   mirrors only. When GitHub is unreachable that is a network problem, scheduled for v2.1
@@ -260,7 +263,7 @@ The roadmap names product stages (`v1`, `v1.1`, `v1.2`, `v1.3`, `v2`); npm versi
 | `0.3.x` | v1.2 | queue de-duplication / mirror self-verification | released |
 | `0.4.x` | v1.3 | custom request headers (`Referer` / `Cookie` / `User-Agent`) on every attempt, validated at enqueue, redacted in output | released |
 | `0.4.1` | patch | missing aria2 is now a loud, actionable warning instead of a silent speed cliff; `download_status` reports the channel | released |
-| `0.5.x` | v2 part 1 | own segmented engine takes over transfers / aria2 becomes a lazy fallback / per-host concurrency budget / resume gate / source attribution | released (`0.5.6`) |
+| `0.5.x` | v2 part 1 | own segmented engine takes over transfers / aria2 becomes a lazy fallback / per-host concurrency budget / resume gate / source attribution | released (`0.5.7`) |
 | `1.0.0` | v2 | proxy resilience / torrents | in progress |
 | `1.1.x` | v3 | user panel + callbacks into the agent | planned |
 
