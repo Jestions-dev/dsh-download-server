@@ -218,6 +218,80 @@ test('release 重复调用无副作用', async () => {
   assert.equal(quota.snapshot().globalInUse, 0)
 })
 
+test('显式请求能把 host 上限抬上去 —— 否则 connections 参数是假的', async () => {
+  const { quota } = makeQuota({ defaultLimit: 8, globalLimit: 32 })
+  assert.equal(quota.limitOf('a.test'), 8)
+
+  quota.ensureLimit('a.test', 16)
+  assert.equal(quota.limitOf('a.test'), 16, '请求 16 就该真开到 16')
+
+  // 但不能突破全局上限
+  quota.ensureLimit('a.test', 999)
+  assert.equal(quota.limitOf('a.test'), 32, '不得超过 globalLimit')
+
+  // 比现有上限小的时候不动它
+  quota.ensureLimit('a.test', 4)
+  assert.equal(quota.limitOf('a.test'), 32, '不会因为请求小而缩水')
+})
+
+test('显式请求覆盖 429 学到的档位（之后会重新学）', async () => {
+  const { quota } = makeQuota({ defaultLimit: 8, globalLimit: 32, cooldownMs: 1000 })
+  quota.onLimited('b.test')
+  assert.equal(quota.limitOf('b.test'), 4)
+
+  quota.ensureLimit('b.test', 12)
+  assert.equal(quota.limitOf('b.test'), 12, '显式请求优先')
+
+  // 再吃一个 429，重新降下来
+  quota.onLimited('b.test')
+  assert.equal(quota.limitOf('b.test'), 6)
+})
+
+test('端到端：connections 真要得到那么多段', async () => {
+  const SIZE = 4 * 1024 * 1024
+  const body = Buffer.alloc(SIZE, 0x5a)
+  const server = http.createServer((req, res) => {
+    if (req.method === 'HEAD') {
+      res.writeHead(200, { 'content-length': String(SIZE), 'accept-ranges': 'bytes' })
+      res.end()
+      return
+    }
+    const matched = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? '')
+    const start = matched ? Number(matched[1]) : 0
+    const end = matched ? Math.min(Number(matched[2]), SIZE - 1) : SIZE - 1
+    const slice = body.subarray(start, end + 1)
+    if (matched) {
+      res.writeHead(206, {
+        'content-range': `bytes ${start}-${end}/${SIZE}`,
+        'content-length': String(slice.length),
+      })
+    } else {
+      res.writeHead(200, { 'content-length': String(SIZE) })
+    }
+    res.end(slice)
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-quota-conn-'))
+  try {
+    // 配额默认只给 8，但这次明确要 16
+    const quota = new HostQuota({ defaultLimit: 8, globalLimit: 32 })
+    const engine = new Engine({ root: dir, concurrency: 8, log: () => {}, quota })
+    const result = await engine.run({
+      jobKey: 'c16',
+      urls: [`http://127.0.0.1:${server.address().port}/f.bin`],
+      destPath: path.join(dir, 'out.bin'),
+      segmentCount: 16,
+    })
+    assert.equal(result.segments.length, 16, '要 16 段就得建 16 段')
+    assert.equal(result.bytes, SIZE)
+    assert.equal(quota.limitOf('127.0.0.1'), 16, 'host 上限也应当被抬到 16')
+  } finally {
+    server.closeAllConnections?.()
+    await new Promise((r) => server.close(r))
+    await fs.rm(dir, { recursive: true, force: true })
+  }
+})
+
 // ------------------------------------------------------------------ 端到端
 
 test('端到端：服务器按并发回 429，引擎退档后仍然把文件下完', async () => {

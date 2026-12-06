@@ -11,11 +11,9 @@ A persistent download queue for DeepSeek Harness.
 
 ---
 
-> **v2 is in progress.**
-> `0.5.0` ships `lib/engine/` — a self-contained segmented HTTP engine — and it is now
-> the **default transfer path**. aria2 is no longer required: when present it is started
-> lazily as a fallback, and when absent segmented downloads still work.
-> Still to come for v2: proxy resilience (`0.5.1`) and torrents.
+> **v2 is in progress — see [New in 0.5.0 – 0.5.4](#new-in-050--053).**
+> The transport layer was replaced by DLS's own segmented engine; aria2 is now an optional,
+> lazily started fallback. Still missing from v2: proxy resilience and torrents.
 >
 > The frozen scope is in [SPEC-v2.md](SPEC-v2.md); the engine's invariants and error
 > handling are in [lib/engine/README.md](lib/engine/README.md).
@@ -30,12 +28,12 @@ A persistent download queue for DeepSeek Harness.
 Settings → Plugins → Install a third-party plugin → Add plugin
 ```
 
-Type **`dsh-dl-server@0.4.0`**, confirm, then **restart DSH once**.
+Type **`dsh-dl-server@0.5.4`**, confirm, then **restart DSH once**.
 
 ### From the command line
 
 ```sh
-dsh plugin add dsh-dl-server@0.4.0
+dsh plugin add dsh-dl-server@0.5.4
 ```
 
 > **Pin the version.** `0.1.0` declared `@deepseek-ai/dsh-storage-domain` as a regular dependency, so pnpm installed a second copy inside the plugin; the injected service then no longer matched the host and the plugin never mounted (every service stayed `pending`). `0.1.1` moves it to `peerDependencies`.
@@ -46,7 +44,12 @@ dsh plugin add dsh-dl-server@0.4.0
 > `…\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd`; if you have never added it, use the UI path.
 
 **Requires DSH 0.2.1-rc.5 or newer.**
-**aria2 is optional but strongly recommended** — install it for 16-way segmented downloading. Without it the plugin falls back to a single-stream transfer: same features, roughly a tenth of the speed. The plugin warns at startup and reports the reason through `download_status`, so a slow first install is not a mystery.
+
+**aria2 is optional.** Segmented downloads come from DLS's own engine now; aria2 is only a
+fallback and is started lazily the first time something actually needs it. Nothing has to be
+installed for transfers to work, and nothing is spent on a daemon that sits idle.
+
+If you want the fallback anyway:
 
 | Platform | Install aria2 |
 | --- | --- |
@@ -125,6 +128,44 @@ download_enqueue  urls=[...]  dest=...  headers={"Referer": "https://www.bilibil
 
 Resume still works: headers are persisted with the job, so a download interrupted by a DSH restart sends them again.
 
+## New in 0.5.0 – 0.5.4
+
+The transport was replaced. `lib/engine/` is a self-contained segmented HTTP engine — no external
+binary, no daemon, no build step. `aria2` survives only as a lazily started fallback.
+
+| | |
+| --- | --- |
+| **Own engine** | A file is split into segments, each fetched by its own connection, each written to its own `.part` file, merged in order at the end. The finished path never holds a half-written file. |
+| **Progress is a ledger, not a byte count** | `bytesCheckpoint` could only describe a contiguous prefix. Progress is now a layout signature plus per-segment lengths — which is what makes a resume after a channel switch mean anything. |
+| **Resume gate** | A resume re-probes the source and compares length, `ETag` and `Last-Modified` with what was recorded at the start. A file replaced behind our back — **even by an equal-length one** — restarts the job instead of splicing two versions together. |
+| **Range guards** | `Content-Range` start and total are checked, not assumed; a server that answers `200` to a ranged request while we already hold bytes forces a clean restart rather than an append. |
+| **Two independent stall detectors** | A read timeout catches "connection open, no bytes"; a window-rate check catches "bytes arriving, at a third of the rate this session already achieved". Neither catches the other's case. |
+| **Per-host connection budget** | Real hosts cap concurrency per IP: Hetzner answered `429` for 6 of 8 ranges, OVH for 5. A `429` halves that host's budget, parks it for its `Retry-After`, and one success per window walks it back up. |
+| **Source attribution** | Each host's delivered bytes, successes and failures are recorded and survive a restart — so "which mirror was actually carrying this file" is answerable. |
+| **Failure codes** | `failures: { code: count }` plus `lastFailure`, on `download_status`. A pile of `429`s means rate limiting; a pile of `stall`s means the line went quiet. |
+| **Cancelling cleans up** | Cancelling removes that job's `.part` directory rather than leaving hundreds of megabytes nothing will ever reuse. |
+
+Two defaults changed:
+
+| Setting | Was | Now | Why |
+| --- | --- | --- | --- |
+| `connectionsPerJob` | 16 | **8** | Sixteen trips per-IP concurrency limits on real hosts, and aria2 could never deliver 16 anyway on a file under 16 MB. Ask per job with the `connections` argument when the source tolerates more. |
+| `lazyAria2` | — | **true** | The daemon only starts if a transfer actually needs it. |
+
+`download_enqueue` gained one argument:
+
+```
+download_enqueue  urls=[...]  dest=...  connections=16
+```
+
+`download_status` gained `segments`, `sources`, `failures`, `lastFailure` and a `quota` block
+showing each host's current budget and any cooldown in progress.
+
+> **v2 is not finished.** Still on the list: proxy resilience (a throttling proxy that keeps the
+> connection open while delivering almost nothing) and torrents. The frozen scope is
+> [SPEC-v2.md](SPEC-v2.md); the engine's own invariants are in
+> [lib/engine/README.md](lib/engine/README.md).
+
 ## Example
 
 ```
@@ -139,17 +180,25 @@ Because enqueue returns immediately, it can fire off ten downloads without waiti
 
 ## Measured
 
-Same machine, same file:
+**Environment matters more than any of this.** These were taken on a **500 Mbps direct line in a
+dorm room**, saturating it. On a shared campus network the same mirror gives a fraction of that
+for every tool involved — comparing across lines measures the line, not the downloader.
+
+Same machine, same file, same line:
 
 | Setup | Throughput |
 | --- | --- |
 | TUNA mirror · single connection | 43.98 MB/s |
 | TUNA mirror · 16 threads (another plugin) | 54.20 MB/s |
-| TUNA mirror · **DLS** | **61.08 MB/s** (saturates a 500 Mbps link) |
+| TUNA mirror · **DLS (v1, aria2 transport)** | **61.08 MB/s** (saturates the 500 Mbps link) |
 | HuggingFace · single-stream fallback | 1.00 MB/s |
-| HuggingFace · **DLS** | **6.96 MB/s** (7×) |
+| HuggingFace · **DLS (v1, aria2 transport)** | **6.96 MB/s** (7×) |
 
-The last row is the point: **on a per-connection-throttled host, segmentation beats bandwidth.**
+The last two rows are the point: **on a per-connection-throttled host, segmentation beats bandwidth.**
+
+> The `0.5.x` engine has not been re-measured on that line yet. Its numbers on a campus network
+> are lower for every tool tested, so they say nothing about the engine — treat the table above as
+> the v1 baseline it is.
 
 ---
 
@@ -158,13 +207,21 @@ The last row is the point: **on a per-connection-throttled host, segmentation be
 - **Ownership is per session.** Any session on the machine can *see* every job; only the owner can mutate one.
 - **`cleanup(scope="all")` deletes files.** The default `allWithoutFiles` only drops records.
 - **Checkpoints live in DSH storage**, not as lock files dropped into your home directory — the plugin does not depend on `TMPDIR` or the working directory.
-- **When aria2 is unavailable** the transport degrades to a single Node stream. No features lost, some speed lost — and the plugin says so instead of staying quiet, because a silent 10× slowdown looks like a bug.
+- **When aria2 is unavailable** nothing degrades — the engine is the default transport. aria2 is a
+  fallback that starts only if a transfer asks for it.
+- **Segmentation is not always a win.** A host that counts concurrent ranges per IP will answer
+  `429`; the per-host budget backs off automatically, but a download from such a host ends up
+  slower than its line would suggest. That is the host's rule, not a bug.
+- **A file replaced on the server mid-download is detected**, so you get a restart instead of a
+  file that is the right length and the wrong content.
 
 ---
 
 ## Docs
 
-- [SPEC.md](SPEC.md) — the 565-line design doc: comparison with four sibling plugins, what was borrowed from PCL2, and the v1 trade-offs
+- [SPEC.md](SPEC.md) — the v1 design doc: comparison with the sibling plugins, what was borrowed from PCL2, and the v1 trade-offs
+- [SPEC-v2.md](SPEC-v2.md) — the frozen v2 scope: requirements, the three red lines, the ten tasks and where each one landed
+- [lib/engine/README.md](lib/engine/README.md) — the engine's four invariants, its error codes, and the two bugs that shaped it
 - [CONTRIBUTING.md](CONTRIBUTING.md) — layout, how to run the tests, what not to touch
 - [SECURITY.md](SECURITY.md) — how to report a vulnerability, and what counts as one
 
@@ -195,8 +252,8 @@ The roadmap names product stages (`v1`, `v1.1`, `v1.2`, `v1.3`, `v2`); npm versi
 | `0.3.x` | v1.2 | queue de-duplication / mirror self-verification | released |
 | `0.4.x` | v1.3 | custom request headers (`Referer` / `Cookie` / `User-Agent`) on every attempt, validated at enqueue, redacted in output | released |
 | `0.4.1` | patch | missing aria2 is now a loud, actionable warning instead of a silent speed cliff; `download_status` reports the channel | released |
-| `0.5.x` | v2 part 1 | the segmented engine takes over transfers; aria2 becomes a lazy fallback | released |
-| `1.0.0` | v2 | own segmented engine (replaces aria2) / proxy resilience / torrents | in progress |
+| `0.5.x` | v2 part 1 | own segmented engine takes over transfers / aria2 becomes a lazy fallback / per-host concurrency budget / resume gate / source attribution | released (`0.5.4`) |
+| `1.0.0` | v2 | proxy resilience / torrents | in progress |
 | `1.1.x` | v3 | user panel + callbacks into the agent | planned |
 
 **Why 0.x lasts until v2:** `1.0.0` means "the tool names and config keys will not change incompatibly". Only v2 touches the transport and the tool set, so that is where 1.0 belongs.
