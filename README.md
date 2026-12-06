@@ -172,7 +172,7 @@ The last row is the point: **on a per-connection-throttled host, segmentation be
 
 <img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/core.jpg" width="180" alt="DLS" />
 
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.jpg" alt="The DLS cast" />
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.en.jpg" alt="The DLS cast" />
 
 One queue, four faces. The one in the middle is the core — the plugin itself. The other
 four happen to be exactly the four things DLS does to a transfer:

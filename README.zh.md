@@ -171,7 +171,7 @@ agent 会调 `download_enqueue` 两次拿到 `J#10` / `J#11`，然后 `download_
 
 <img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/core.jpg" width="180" alt="DLS" />
 
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.jpg" alt="DLS 的五个人" />
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.en.jpg" alt="DLS 的五个人" />
 
 一个队列，四张脸 —— 中间那个是核心，也就是插件本身；另外四个正好是 DLS 对一次传输做的四件事：
 
