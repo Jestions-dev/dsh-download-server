@@ -9,6 +9,10 @@
 
 [![dsh.so risk](https://cdn.dsh.so/badge/dsh-download-server.svg)](https://www.dsh.so/artifact/dsh-download-server/?ref=badge)
 [![dsh.so install · dsh 0.2.3-alpha.2](https://cdn.dsh.so/badge/install/dsh-download-server@0.2.3-alpha.2.svg)](https://www.dsh.so/artifact/dsh-download-server/?ref=badge-install)
+[![npm 版本](https://img.shields.io/npm/v/dsh-dl-server)](https://www.npmjs.com/package/dsh-dl-server)
+[![周下载](https://img.shields.io/npm/dw/dsh-dl-server)](https://www.npmjs.com/package/dsh-dl-server)
+[![GitHub star](https://img.shields.io/github/stars/Jestions-dev/dsh-download-server)](https://github.com/Jestions-dev/dsh-download-server/stargazers)
+[![许可证](https://img.shields.io/npm/l/dsh-dl-server)](LICENSE)
 
 <img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.zh.jpg" alt="DLS 预览 — DSH 的常驻下载队列" />
 
