@@ -209,12 +209,20 @@ Same machine, same file, same line:
 | TUNA mirror · **DLS (v1, aria2 transport)** | **61.08 MB/s** (saturates the 500 Mbps link) |
 | HuggingFace · single-stream fallback | 1.00 MB/s |
 | HuggingFace · **DLS (v1, aria2 transport)** | **6.96 MB/s** (7×) |
+| TUNA mirror · `curl` on one connection | 44.31 MB/s |
+| TUNA mirror · **DLS (v2 engine, 8 segments)** | **72.97 MB/s** (584 Mbps) |
+| TUNA mirror · **DLS (v2 engine, 16 segments)** | **74.14 MB/s** (593 Mbps) |
+
+The last three rows are the same file, same line, same minute. A single TCP stream caps out at
+383 Mbps on this line; four segments already reach 562, and past eight the gain is 1.6% — which is
+why the default is 8 and not 16.
 
 The last two rows are the point: **on a per-connection-throttled host, segmentation beats bandwidth.**
 
-> The `0.5.x` engine has not been re-measured on that line yet. Its numbers on a campus network
-> are lower for every tool tested, so they say nothing about the engine — treat the table above as
-> the v1 baseline it is.
+> The v2 engine numbers above are from 2026-12-06, the same line and the same file as the v1 rows.
+> Note what is *not* here any more: the engine used to be six times slower than `curl` over TLS
+> because the data path went through `undici`; 0.7.0 fixed that. If you are on an older version,
+> that is the reason.
 
 ---
 
