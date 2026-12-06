@@ -80,11 +80,15 @@ function attempt(command, args, options = {}) {
       cwd: options.cwd ?? REPO,
       encoding: 'utf8',
       shell: needsShell,
-      stdio: options.quiet ? 'pipe' : 'inherit',
+      // stderr 始终捕获（失败时要靠它判断「是不是代理连不上」，也要能打给用户看），
+      // stdout 在 quiet 时一并捕获，否则直接透传。
+      stdio: ['ignore', options.quiet ? 'pipe' : 'inherit', 'pipe'],
     })
     if (!last.error && last.status === 0) {
       return { status: 0, stdout: last.stdout ?? '', stderr: last.stderr ?? '', error: undefined }
     }
+    // 失败时把捕获到的 stderr 露出来，否则用户看不到真正的原因
+    if (last.stderr) process.stderr.write(last.stderr)
     if (i < retries) sleepSync(2000)
   }
   if (last.error) return { status: 1, stdout: '', stderr: '', error: last.error }
@@ -199,7 +203,8 @@ async function main() {
 
   // ---- 6. 提交、打 tag、推 ----------------------------------------------
   console.log('\n[3/7] 提交并推送')
-  const message = `release: ${version} — ${title.replace(/^DLS\s+/, '').replace(/^v[\d.]+\s+—\s+/, '')}`
+  // 标题本身就带版本号（以 `# DLS 0.7.0 — …` 开头），所以直接用，别再拼一次版本前缀。
+  const message = `release: ${title}`
   const msgFile = path.join(REPO, '.git', 'RELEASE_MSG')
   await fs.writeFile(msgFile, `${message}\n\n${notes.split('\n').slice(1).join('\n').trim()}\n`, 'utf8')
   run('git', ['add', '-A'])
