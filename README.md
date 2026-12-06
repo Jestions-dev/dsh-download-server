@@ -240,7 +240,7 @@ The last two rows are the point: **on a per-connection-throttled host, segmentat
 
 ## The cast
 
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/core.jpg" width="180" alt="DLS" />
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/core.png" width="180" alt="DLS" />
 
 <img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.en.jpg" alt="The DLS cast" />
 
