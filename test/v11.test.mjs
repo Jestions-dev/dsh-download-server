@@ -73,17 +73,27 @@ test('mirror expansion keeps the original first and adds one known mirror', () =
   assert.equal(result.applied[0].rule, 'huggingface')
 })
 
-test('mirror expansion covers github releases, raw files and pythonhosted', () => {
-  const cases = [
-    ['https://github.com/owner/repo/releases/download/v1/a.tgz', 'github-release', /^https:\/\/ghproxy\.net\//],
-    ['https://raw.githubusercontent.com/owner/repo/main/x.yml', 'raw-githubusercontent', /raw\.gitmirror\.com/],
-    ['https://files.pythonhosted.org/packages/ab/cd/x.whl', 'pythonhosted', /pypi\.tuna\.tsinghua\.edu\.cn/],
-  ]
-  for (const [url, rule, pattern] of cases) {
+test('mirror expansion covers pythonhosted', () => {
+  const url = 'https://files.pythonhosted.org/packages/ab/cd/x.whl'
+  const { urls, applied } = expandMirrors([url])
+  assert.equal(urls[0], url)
+  assert.equal(applied[0]?.rule, 'pythonhosted')
+  assert.match(urls[1], /pypi\.tuna\.tsinghua\.edu\.cn/)
+})
+
+test('GitHub 的 release 和 raw 不加镜像 —— 没有够格的机构镜像可用', () => {
+  // 2026-12 删掉了两条个人反代（ghproxy.net、raw.gitmirror.com），两个域名都已消失。
+  // 机构镜像里没有能按规则替换 GitHub release 的：TUNA/USTC 的 github-release
+  // 目录按 release 标题组织（"Ventoy 1.1.19 release"），而下载 URL 里只有 tag
+  // （v1.1.19），映射不出来。硬用 LatestRelease 会在发新版时拿错版本，
+  // 而错长度的镜像比没镜像更糟 —— 续传门会把它判成"文件被换"。
+  for (const url of [
+    'https://github.com/owner/repo/releases/download/v1/a.tgz',
+    'https://raw.githubusercontent.com/owner/repo/main/x.yml',
+  ]) {
     const { urls, applied } = expandMirrors([url])
-    assert.equal(urls[0], url)
-    assert.equal(applied[0]?.rule, rule)
-    assert.match(urls[1], pattern)
+    assert.deepEqual(urls, [url], '没有镜像就只留源站，不要硬凑一个')
+    assert.equal(applied.length, 0)
   }
 })
 

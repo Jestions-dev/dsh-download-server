@@ -135,7 +135,7 @@ curl_cffi                自带 3.92 MB libcurl-impersonate DLL，解决我们�
 
 ---
 
-## 6. 现网缺陷（9 条，1–6 已修）
+## 6. 现网缺陷（9 条，全部已处理）
 
 | # | 缺陷 | 状态 |
 |---|---|---|
@@ -145,9 +145,9 @@ curl_cffi                自带 3.92 MB libcurl-impersonate DLL，解决我们�
 | 4 | 取消留半截文件 | 已修（`#discardArtifact`） |
 | 5 | 只报第一个源 | 已修（servedBy） |
 | 6 | 校验失败后 416 死锁 | 已修（实测复现后修） |
-| 7 | 续传无「还是同一个文件吗」的门 | **待修**，v2.0 第 3 项 |
-| 8 | 镜像表两条失效（`raw.gitmirror.com` NXDOMAIN，`ghproxy.net` DNS 被污染） | **待修** |
-| 9 | `planTransfer` 的「≥8 MB → 16 连接」在 8–16 MB 永远兑现不了 | **待修**，v2.0 第 1 项顺带废掉 |
+| 7 | 续传无「还是同一个文件吗」的门 | 已修（`probeSource` + `sameSource`，v2.0 第 3 项） |
+| 8 | 镜像表两条失效（`raw.gitmirror.com` NXDOMAIN，`ghproxy.net` DNS 被污染） | 已修（2026-12-06）。复核后发现两条都不是本地污染，是域名真的没了（权威 DNS 无 A 记录，`gitmirror.com` 连主域名都没了）。两条都是个人免费反代，删掉不替换——GitHub Releases / raw 没有够格的机构镜像（TUNA 的 `github-release/` 按 release 标题组织，拿不到 tag→标题映射）。镜像策略改为「只收社区/知名企业/知名大学」，并加了死镜像记忆 |
+| 9 | `planTransfer` 的「≥8 MB → 16 连接」在 8–16 MB 永远兑现不了 | 已废（引擎走 `decideCount` 按 1 MB 反推段数；`planTransfer` 只剩「没有引擎时才走」的兜底路径，生产不经过） |
 
 ---
 
@@ -216,10 +216,14 @@ v4+   网盘 / 嗅探 / 跨 harness —— 不在排期，生态起来后可能�
 | 9 | 诊断面 | ✓ | 段级状态、模式、配额、`sources`、`failures` / `lastFailure` |
 | 10 | 测试 | ✓ | 156 例，连跑三遍稳定 |
 
-**v2.0 的十项全部落地。** 剩下的按排期是 v2.1（代理）与 v2.x（种子磁力）。
+**v2.0 的十项全部落地，9 条现网缺陷全部处理完。** 剩下的按排期是 v2.1（代理）与 v2.x（种子磁力）。
 
 一处仍待加强（不算未完成，算已知边界）：续传门比的是**探测到的源头**，
 不是逐段比对。镜像如果吐了与源不同的 ETag，目前只有整文件 sha256 能证明 ——
 这一点在 `sameSource` 的注释里写明了。
+
+一条已定的取舍（2026-12-06）：**GitHub Releases 与 `raw.githubusercontent.com` 不再有任何镜像。**
+理由是够格的机构镜像不存在（详见 `lib/mirrors.js` 顶部），而个人免费反代一个接一个地死。
+墙内访问 GitHub 交给 v2.1 的代理，不再用死链接去补。
 
 *2026-12-06 更新*
