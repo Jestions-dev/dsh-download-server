@@ -28,12 +28,12 @@ A persistent download queue for DeepSeek Harness.
 Settings → Plugins → Install a third-party plugin → Add plugin
 ```
 
-Type **`dsh-dl-server@0.5.9`**, confirm, then **restart DSH once**.
+Type **`dsh-dl-server@0.6.0`**, confirm, then **restart DSH once**.
 
 ### From the command line
 
 ```sh
-dsh plugin add dsh-dl-server@0.5.9
+dsh plugin add dsh-dl-server@0.6.0
 ```
 
 > **Pin the version.** `0.1.0` declared `@deepseek-ai/dsh-storage-domain` as a regular dependency, so pnpm installed a second copy inside the plugin; the injected service then no longer matched the host and the plugin never mounted (every service stayed `pending`). `0.1.1` moves it to `peerDependencies`.
@@ -265,7 +265,7 @@ The roadmap names product stages (`v1`, `v1.1`, `v1.2`, `v1.3`, `v2`); npm versi
 | `0.3.x` | v1.2 | queue de-duplication / mirror self-verification | released |
 | `0.4.x` | v1.3 | custom request headers (`Referer` / `Cookie` / `User-Agent`) on every attempt, validated at enqueue, redacted in output | released |
 | `0.4.1` | patch | missing aria2 is now a loud, actionable warning instead of a silent speed cliff; `download_status` reports the channel | released |
-| `0.5.x` | v2 part 1 | own segmented engine takes over transfers / aria2 becomes a lazy fallback / per-host concurrency budget / resume gate / source attribution | released (`0.5.9`) |
+| `0.5.x` | v2 part 1 | own segmented engine takes over transfers / aria2 becomes a lazy fallback / per-host concurrency budget / resume gate / source attribution | released (`0.6.0`) |
 | `0.6.x` | v2 part 2 | proxy support (config + env + `NO_PROXY`) / collapse detection at 20% and 60% / reconnect without spending retries | released (`0.6.0`) |
 | `1.0.0` | v2 | torrents | in progress |
 | `1.1.x` | v3 | user panel + callbacks into the agent | planned |
