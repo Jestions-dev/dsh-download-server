@@ -63,6 +63,41 @@ lib/queue.js 的 recover()          同时处理 running 和 paused(host_restart
 - 改行为的 PR 请带一条能跑通的验证方式（命令输出、文件校验、截图都行）
 - **别在 PR 里改版本号**，发版由维护者做
 
+## 发版
+
+**用脚本，别手搓。** 2026-12-06 一天发了十个版本，两次出错都不是代码问题，是流程问题：
+
+```
+Release 正文写成了中文     仓库对外是英文 —— README 中英各一份，Release 只有英文
+0.4.x 之后忘了挂 .tgz     0.1.0–0.3.1 都挂过，之后就断了
+```
+
+两条都已做成机械检查：
+
+```sh
+node scripts/release.mjs 0.6.0 --notes notes/0.6.0.md --dry-run   # 只检查，不动任何东西
+node scripts/release.mjs 0.6.0 --notes notes/0.6.0.md             # 真发
+```
+
+它按顺序做七件事：跑测试 → 改号（`package.json` 与两份 README 里的安装行）→ 提交 →
+打 tag `v0.6.0` → 推 main 与 tag → 发 npm 并等 registry 认账 → 建 Release 并挂两个 tgz。
+
+会直接拒绝的情况：
+
+```
+正文含任何中日韩字符      这个仓库对外是英文
+正文短于 80 字符          写清楚这一版做了什么
+工作区不干净 / 不在 main / tag 已存在 / 版本不比当前新 / npm 上已有这个版本
+```
+
+`--notes` 文件的第一行 `# 标题` 就是 Release 标题。**正文要人写**，脚本不生成。
+
+**为什么挂两个 tgz**：`dsh-dl-server-0.6.0.tgz` 是给人下载的；`dsh-dl-server.tgz` 是给
+**链接**用的 —— `latest/download/` 只解析 `latest`，文件名照字面取，带版本号的话下次发版就 404，
+而且不会有人察觉。
+
+引擎包（`dsh-dl-engine`）单独发：`node scripts/pack-engine.mjs --publish`。
+
 ## 发现安全问题
 
 **不要开公开 Issue**，走 [SECURITY.md](./SECURITY.md) 里的私密通道。
