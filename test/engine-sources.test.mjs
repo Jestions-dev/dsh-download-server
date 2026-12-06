@@ -121,6 +121,60 @@ test('失败也计数：失败过的 host 会在 sources 里留下 failed', asyn
   }
 })
 
+test('队列：失败按错误码归类，status 里能看出「为什么慢」', async () => {
+  // 每段的头两次请求都 500，之后成功
+  const srv = await serve({ failStatus: (n) => (n <= 2 ? 500 : false) })
+  const dir = await scratch()
+  const out = path.join(dir, 'out.bin')
+  try {
+    const table = new Map()
+    const domain = {
+      table: () => ({
+        entries: () => table.entries(),
+        keys: () => table.keys(),
+        get: (k) => table.get(k),
+        put: async (k, v) => void table.set(k, v),
+        delete: async (k) => void table.delete(k),
+      }),
+      global: { _v: { nextSeq: 1 }, get() { return this._v }, async set(v) { this._v = v } },
+    }
+    const queue = new Queue({
+      domain,
+      transport: { mirrorReports: new Map(), async verifiedUrls(u) { return u } },
+      engine: new Engine({ root: dir, concurrency: 2, log: () => {} }),
+      config: {
+        maxConcurrentJobs: 1,
+        connectionsPerJob: 2,
+        speedLimitKbps: 0,
+        checkpointSeconds: 0.01,
+        autoResumeOnHostRestart: false,
+      },
+      log: () => {},
+    })
+    await queue.recover()
+
+    const job = await queue.enqueue({ urls: [srv.url], destPath: out, connections: 2 }, { workspace: 'w', session: 's1' })
+    const deadline = Date.now() + 20000
+    let view
+    for (;;) {
+      view = queue.get(job.id)
+      if (['completed', 'failed', 'canceled'].includes(view.state) || Date.now() > deadline) break
+      await new Promise((r) => setTimeout(r, 20))
+    }
+    assert.equal(view.state, 'completed', '重试之后仍然要下完')
+
+    const record = table.get('j1')
+    assert.ok(record.failures?.http >= 1, `失败要按错误码归类，实际：${JSON.stringify(record.failures)}`)
+    assert.equal(record.lastFailure?.code, 'http', '要记下最后一次失败的原因')
+    assert.ok(record.lastFailure.message.includes('500'))
+
+    await queue.close()
+  } finally {
+    await srv.close()
+    await fs.rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('队列：download_status 里能看到 sources，重启后仍然保留', async () => {
   const srv = await serve()
   const dir = await scratch()
