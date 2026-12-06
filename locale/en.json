@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DLS download queue",
+    "description": "A persistent, session-aware download queue: jobs outlive the session and survive a restart. Segmented transfers run on its own engine; aria2 is optional."
+  }
+}

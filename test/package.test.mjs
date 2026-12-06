@@ -71,6 +71,24 @@ test('插件图标：在包内、格式合法、不超过 256 KiB', async () => 
   assert.ok(info.size <= 256 * 1024, `icon ${Math.round(info.size / 1024)} KiB 超过 256 KiB 上限`)
 })
 
+test('插件元数据：locale 里有标题和描述，且导出了', async () => {
+  // DSH 的插件列表和设置页在不激活插件的前提下读 locale/*.json 的 meta.title /
+  // meta.description。没有它们就只能回退到 package.json 的 name / description，
+  // 于是中文界面里永远显示一句英文。
+  assert.ok(pkg.exports['./locale/*.json'], '要导出 ./locale/*.json，否则宿主读不到')
+  assert.ok(pkg.files.includes('locale/*.json'), 'files 里也要有，否则发布后包里没有')
+
+  for (const lang of ['en', 'zh']) {
+    const raw = await fs.readFile(path.join(ROOT, 'locale', `${lang}.json`), 'utf8')
+    const meta = JSON.parse(raw).meta
+    assert.ok(meta?.title, `${lang}.json 缺 meta.title`)
+    assert.ok(meta?.description, `${lang}.json 缺 meta.description`)
+    // 标题按 DSH 的要求用句首大写（专有名词除外），别写成全大写或模板占位
+    assert.equal(/^(TODO|My |Placeholder)/i.test(meta.title), false, `${lang} 的标题像是模板占位`)
+    assert.ok(findMojibake(meta.title + meta.description) === undefined, `${lang} 的元数据有乱码`)
+  }
+})
+
 test('仓库里的说明文档没有乱码', async () => {
   const docs = ['README.md', 'README.zh.md', 'SPEC.md', 'SPEC-v2.md', 'lib/engine/README.md']
   for (const doc of docs) {
