@@ -1,0 +1,76 @@
+// 发布物卫生。这一组不测功能，测「发出去的东西是不是干净的」。
+//
+// 起因是一次真实的翻车：升版本号时用了 PowerShell 的 `Get-Content -Raw`，
+// 而 Windows PowerShell 5.1 默认按 ANSI/GBK 读文件 —— UTF-8 的破折号 `—`
+// 被读成 `鈥?`，再按 UTF-8 写回去，脏就烤进了 package.json，
+// 0.5.1 和 0.5.2 的 npm 页面上写着 `DLS 鈥?DSH ...`。
+//
+// 这类错误不会让任何功能测试失败，只会静静地出现在别人看到的页面上。
+
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import test from 'node:test'
+
+const ROOT = path.resolve(import.meta.dirname, '..')
+
+/** 常见的乱码残骸：UTF-8 被当成 GBK/CP1252 读之后再写回来的产物。 */
+const MOJIBAKE = ['鈥', '閳', '锟', 'ï¿½', '\uFFFD']
+
+/**
+ * @param {string} text
+ * @returns {string | undefined} 命中的坏字符
+ */
+function findMojibake(text) {
+  return MOJIBAKE.find((marker) => text.includes(marker))
+}
+
+const pkg = JSON.parse(await fs.readFile(path.join(ROOT, 'package.json'), 'utf8'))
+
+test('package.json 的 description 没有乱码，破折号是真正的 U+2014', () => {
+  const bad = findMojibake(pkg.description)
+  assert.equal(bad, undefined, `description 里有乱码残骸 ${JSON.stringify(bad)}：${pkg.description}`)
+  assert.ok(pkg.description.includes('\u2014'), 'description 里的长横线应当是 U+2014')
+})
+
+test('包名、版本、发布目标都对', () => {
+  assert.equal(pkg.name, 'dsh-dl-server')
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/, '版本号必须是纯 semver，不带前缀')
+  // 本机默认 registry 是国内镜像，不钉死的话 npm publish 会打到镜像上
+  assert.equal(pkg.publishConfig?.registry, 'https://registry.npmjs.org/')
+  assert.equal(pkg.type, 'module')
+  assert.ok(pkg.engines?.node, '要声明 Node 版本要求')
+})
+
+test('files 白名单包含运行时必需的东西，且都真的存在', async () => {
+  const must = ['lib', 'cordis.patch.yml', 'LICENSE', 'README.md', 'README.zh.md']
+  for (const entry of must) {
+    assert.ok(pkg.files.includes(entry), `files 里缺少 ${entry}`)
+    await assert.doesNotReject(
+      () => fs.stat(path.join(ROOT, entry)),
+      `${entry} 被列进 files 但文件不存在`,
+    )
+  }
+  // dist/ 是打包产物、_dsh_probe/ 是一次性探针，都不该进包
+  for (const junk of ['dist', '_dsh_probe', 'test', 'scripts']) {
+    assert.equal(pkg.files.includes(junk), false, `${junk} 不该被发出去`)
+  }
+})
+
+test('仓库里的说明文档没有乱码', async () => {
+  const docs = ['README.md', 'README.zh.md', 'SPEC.md', 'SPEC-v2.md', 'lib/engine/README.md']
+  for (const doc of docs) {
+    const text = await fs.readFile(path.join(ROOT, doc), 'utf8')
+    const bad = findMojibake(text)
+    assert.equal(bad, undefined, `${doc} 里有乱码残骸 ${JSON.stringify(bad)}`)
+  }
+})
+
+test('cordis.patch.yml 里的连接数默认值是 8', async () => {
+  // 这个文件和 lib/index.js 的 DEFAULTS 都能定默认值，而 patch 优先。
+  // 只改一边等于没改 —— 0.5.0 之前就踩过：代码改成 8 了，patch 还写着 16。
+  const text = await fs.readFile(path.join(ROOT, 'cordis.patch.yml'), 'utf8')
+  assert.match(text, /connectionsPerJob:\s*8\b/, 'patch 文件里的 connectionsPerJob 应当是 8')
+  const config = await fs.readFile(path.join(ROOT, 'lib', 'index.js'), 'utf8')
+  assert.match(config, /connectionsPerJob:\s*8\b/, 'lib/index.js 的默认值也应当是 8')
+})
