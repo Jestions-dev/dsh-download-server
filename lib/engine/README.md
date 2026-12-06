@@ -65,6 +65,34 @@ set.adoptDiskLengths(await store.lengths(count))   // 磁盘覆盖簿记
 
 协调器级错误：`segment-exhausted`（某段试满次数）、`file-changed`、`content-mismatch`（sha256 不符）、`stream-failed`（单流兜底也失败）。
 
+## 续传门（`sameSource`）
+
+问的是「这次的源头，和上次记下的，还是同一个文件吗」。
+
+```
+比什么   总长 / ETag / Last-Modified
+跟谁比   跟**上一次探到的**比，不是跟磁盘上的比 ——
+         part 是按 job 存的，它自己是哪个版本的文件说不出来
+缺一边   放行。镜像常常不吐 ETag，不该因为对方少给一个头就把好源判死
+判出来   抛 file-changed。队列收到后清掉 part、清掉校验值，从零重下，
+         而且**不算一次失败**（重试同一个断点没有意义）
+```
+
+为什么必须有：远端把文件换成等长的新版本，续传会把新尾巴接在旧头上，
+长度对、内容错。**长度抓不到等长替换，那种只有 sha256 能证明**（那是调用方的事）。
+
+## 源归因（`sources`）
+
+每条 host 交付了多少字节、成功几次、失败几次。
+
+```
+为什么记   分段并发时「谁在干活」不是看得出来 ——
+           8 条并发可能来自 3 个镜像，其中一条只贡献了几百 KB。
+           出事时得能回答「该怀疑谁」
+什么时候写  实时随 onProgress 上报；checkpoint 与成功返回时各落一次盘
+重启之后    还在。能回答「这个文件是从哪来的」
+```
+
 ## per-host 配额（quota.js）
 
 起因是实测：**服务器按 IP 限并发**。Hetzner 对 8 条并发区间回了 6 个 429，OVH 回了 5 个。无脑开满等于白丢请求。
@@ -106,6 +134,8 @@ test/engine-store.test.mjs        16 例   原子写、偏移核对、拼接拒�
 test/engine-fetcher.test.mjs      16 例   六种坏服务器 + 两套检测
 test/engine-quota.test.mjs        14 例   配额规则 + 端到端退档
 test/engine-coordinator.test.mjs  12 例   端到端、重试、续传、换文件、单流
+test/engine-gate.test.mjs         11 例   校验值归一化、判定、等长替换拦截
+test/engine-sources.test.mjs       3 例   归因计数与落盘
 ```
 
 跑：`node --test test/engine-*.test.mjs`
@@ -113,7 +143,6 @@ test/engine-coordinator.test.mjs  12 例   端到端、重试、续传、换文�
 ## 还没做
 
 ```
-续传门（ETag / Last-Modified 比对）    目前只有总长不一致的检测
-源归因（哪条 URL 交付了哪些字节）       segment-start 记了 URL，没有汇总进 status
 代理（env proxy）                     v2.1
+失败原因的汇总（现在散在 lastError 与 segment-error 事件里）
 ```
