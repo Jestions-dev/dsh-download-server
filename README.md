@@ -11,11 +11,11 @@ A persistent download queue for DeepSeek Harness.
 
 ---
 
-> **v2 is in development.**
-> `lib/engine/` — a self-contained segmented HTTP engine — is in the repository but
-> **is not wired into the download path yet**. Behaviour is still identical to 0.4.1:
-> transfers go through aria2, or the single-stream fallback when it is missing.
-> Do not expect the engine to affect anything you install today.
+> **v2 is in progress.**
+> `0.5.0` ships `lib/engine/` — a self-contained segmented HTTP engine — and it is now
+> the **default transfer path**. aria2 is no longer required: when present it is started
+> lazily as a fallback, and when absent segmented downloads still work.
+> Still to come for v2: proxy resilience (`0.5.1`) and torrents.
 >
 > The frozen scope is in [SPEC-v2.md](SPEC-v2.md); the engine's invariants and error
 > handling are in [lib/engine/README.md](lib/engine/README.md).
@@ -195,6 +195,7 @@ The roadmap names product stages (`v1`, `v1.1`, `v1.2`, `v1.3`, `v2`); npm versi
 | `0.3.x` | v1.2 | queue de-duplication / mirror self-verification | released |
 | `0.4.x` | v1.3 | custom request headers (`Referer` / `Cookie` / `User-Agent`) on every attempt, validated at enqueue, redacted in output | released |
 | `0.4.1` | patch | missing aria2 is now a loud, actionable warning instead of a silent speed cliff; `download_status` reports the channel | released |
+| `0.5.x` | v2 part 1 | the segmented engine takes over transfers; aria2 becomes a lazy fallback | released |
 | `1.0.0` | v2 | own segmented engine (replaces aria2) / proxy resilience / torrents | in progress |
 | `1.1.x` | v3 | user panel + callbacks into the agent | planned |
 

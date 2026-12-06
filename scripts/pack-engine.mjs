@@ -116,6 +116,10 @@ async function main() {
     keywords: ['dsh', 'deepseek-harness', 'download', 'segmented', 'http', 'range', 'resume'],
     engines: { node: '>=18' },
     license: 'MIT',
+    // 发布目标写死在包里。默认 registry 常被指向国内镜像（本机就是 npmmirror），
+    // 而镜像不开放注册也不接受 npmjs 的 token —— 跟着默认走的话
+    // `npm publish` 会打到镜像上，`npm adduser` 还会弹一个不允许注册的页面。
+    publishConfig: { registry: 'https://registry.npmjs.org/' },
     repository: { type: 'git', url: 'git+https://github.com/Jestions-dev/dsh-download-server.git' },
     homepage: 'https://github.com/Jestions-dev/dsh-download-server#readme',
     bugs: { url: 'https://github.com/Jestions-dev/dsh-download-server/issues' },
@@ -140,7 +144,15 @@ async function main() {
 
   // 6) 打包 / 发布
   if (publish) {
-    const out = run('npm.cmd', ['publish', '--access', 'public'], { cwd: STAGE, stdio: 'pipe' })
+    // 认证也是按 registry 记的：token 在 ~/.npmrc 里挂在 registry.npmjs.org 名下，
+    // 对着镜像问 whoami 只会得到 ENEEDAUTH，看起来像"没登录"。
+    const who = run('npm.cmd', ['whoami', '--registry', 'https://registry.npmjs.org/']).trim()
+    if (!who) throw new Error('对 registry.npmjs.org 未认证，先跑 npm.cmd login --registry=https://registry.npmjs.org/')
+    console.log(`  身份      ${who} @ registry.npmjs.org`)
+
+    const out = run('npm.cmd', ['publish', '--access', 'public', '--registry', 'https://registry.npmjs.org/'], {
+      cwd: STAGE,
+    })
     console.log(out.trim())
     console.log(`\n已发布 ${PKG_NAME}@${version}`)
   } else {
