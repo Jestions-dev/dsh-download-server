@@ -2,6 +2,8 @@
 
 [English](README.md) | 中文
 
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/core.jpg" width="128" align="right" alt="DLS" />
+
 **DLS** — DSH Download Server
 大肥鱼自己的下载服务器插件
 
@@ -165,6 +167,19 @@ agent 会调 `download_enqueue` 两次拿到 `J#10` / `J#11`，然后 `download_
 - [CONTRIBUTING.md](CONTRIBUTING.md) —— 代码布局、怎么跑测试、哪些地方别乱动
 - [SECURITY.md](SECURITY.md) —— 漏洞怎么报，什么算漏洞什么不算
 
+## 她们是谁
+
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.jpg" alt="DLS 的五个人" />
+
+一个队列，四张脸 —— 中间那个是核心，也就是插件本身；另外四个正好是 DLS 对一次传输做的四件事：
+
+| 角色 | 对应的机制 |
+| --- | --- |
+| **直连**（深蓝） | 一条连接，不绕弯。小文件根本不惊动 aria2 |
+| **分段**（深青） | 把文件切开、分头去填，任何一段都能单独续 |
+| **镜像**（靛蓝紫） | 第一个源说谎或者死了，就换第二个 |
+| **重试**（灰紫） | 失败、冷却这个 host、换一条源再来 |
+
 ## 路线
 
 路线图用 `v1 / v1.1 / v1.2 / v1.3 / v2` 讲产品阶段，npm 版本按语义化版本走。两者对不上一一对应，查这张表：
@@ -176,7 +191,7 @@ agent 会调 `download_enqueue` 两次拿到 `J#10` / `J#11`，然后 `download_
 | `0.3.x` | v1.2 | 队列去重 / 镜像自证同源 | 已发布 |
 | `0.4.x` | v1.3 | 自定义请求头（`Referer` / `Cookie` / `User-Agent`）：每次尝试都带，入队时校验，输出只列名字 | 已发布 |
 | `0.4.1` | 补丁 | 没装 aria2 从"静默变慢"改成"明确警告 + 安装命令"；`download_status` 能看出走的哪条通道 | 已发布 |
-| `1.0.0` | v2 | 拦截 shell 下载 / 种子与磁力 / 自研分段引擎 / 内容寻址 | 计划 |
+| `1.0.0` | v2 | 自研分段引擎（替掉 aria2）/ 代理韧性 / 种子与磁力 | 开发中 |
 | `1.1.x` | v3 | 用户面板 + 操作回传 agent | 计划 |
 
 **为什么 0.x 一直拖到 v2：** 1.0.0 在语义化版本里意味着「工具名和配置项从此不破坏性变更」。v2 才会动到传输层和工具集合，在那之前不配叫 1.0。

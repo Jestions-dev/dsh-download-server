@@ -2,6 +2,8 @@
 
 English | [中文](README.zh.md)
 
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/core.jpg" width="128" align="right" alt="DLS" />
+
 **DLS** — DSH Download Server
 A persistent download queue for DeepSeek Harness.
 
@@ -166,6 +168,20 @@ The last row is the point: **on a per-connection-throttled host, segmentation be
 - [CONTRIBUTING.md](CONTRIBUTING.md) — layout, how to run the tests, what not to touch
 - [SECURITY.md](SECURITY.md) — how to report a vulnerability, and what counts as one
 
+## The cast
+
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.jpg" alt="The DLS cast" />
+
+One queue, four faces. The one in the middle is the core — the plugin itself. The other
+four happen to be exactly the four things DLS does to a transfer:
+
+| Character | Mechanism |
+| --- | --- |
+| **Direct** (deep blue) | one connection, no ceremony — small files never wake aria2 |
+| **Segmented** (teal) | split the file, fill the pieces, resume any of them on its own |
+| **Mirror** (indigo) | the first source lies or dies, so try the second |
+| **Retry** (grey violet) | fail, cool that host down, come back with another source |
+
 ## Roadmap
 
 The roadmap names product stages (`v1`, `v1.1`, `v1.2`, `v1.3`, `v2`); npm versions follow semver. They do not map one-to-one — use this table:
@@ -177,7 +193,7 @@ The roadmap names product stages (`v1`, `v1.1`, `v1.2`, `v1.3`, `v2`); npm versi
 | `0.3.x` | v1.2 | queue de-duplication / mirror self-verification | released |
 | `0.4.x` | v1.3 | custom request headers (`Referer` / `Cookie` / `User-Agent`) on every attempt, validated at enqueue, redacted in output | released |
 | `0.4.1` | patch | missing aria2 is now a loud, actionable warning instead of a silent speed cliff; `download_status` reports the channel | released |
-| `1.0.0` | v2 | shell interception / torrents / own segmented engine / content addressing | planned |
+| `1.0.0` | v2 | own segmented engine (replaces aria2) / proxy resilience / torrents | in progress |
 | `1.1.x` | v3 | user panel + callbacks into the agent | planned |
 
 **Why 0.x lasts until v2:** `1.0.0` means "the tool names and config keys will not change incompatibly". Only v2 touches the transport and the tool set, so that is where 1.0 belongs.
