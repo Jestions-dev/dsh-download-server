@@ -146,6 +146,8 @@ binary, no daemon, no build step. `aria2` survives only as a lazily started fall
 | **Failure codes** | `failures: { code: count }` plus `lastFailure`, on `download_status`. A pile of `429`s means rate limiting; a pile of `stall`s means the line went quiet. |
 | **Cancelling cleans up** | Cancelling removes that job's `.part` directory rather than leaving hundreds of megabytes nothing will ever reuse. |
 | **aria2 as an opt-in channel** | `download_enqueue … channel: "aria2"` hands one job to `aria2c` when one is installed; without it the job falls back to the engine and says so in the log instead of failing. The small-file rule also stopped promising connections it cannot create: connections now derive from how many 1 MB pieces the file actually has, so an 8 MB file gets 8, not 16. |
+| **Proxy support** | Set `proxy` in the config, or leave it empty and let `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY` decide — probes and transfers share one dispatcher, so both take the same route. `NO_PROXY` is honoured per request; `socks5://` works (without `NO_PROXY`). |
+| **Collapse detection and reconnect** | A throughput collapse (under 20% of this request's own baseline) reconnects at once; a long half-speed slump (under 60% for ten minutes) reconnects too. Reconnecting is **not** counted as a failure — a two-hour download over a proxy that collapses every twenty minutes still finishes. It restarts from the bytes already on disk, with a 1–5 s backoff. |
 | **No mirror for GitHub** | GitHub Releases and `raw.githubusercontent.com` deliberately get **no** fallback. The institutional mirrors that exist cannot be mapped mechanically, and the personal reverse proxies that used to fill the gap both died inside a year. Mirror hosts that stop answering are also remembered and skipped, so one dead mirror costs one probe, not one per job. |
 
 Two defaults changed:
@@ -264,7 +266,8 @@ The roadmap names product stages (`v1`, `v1.1`, `v1.2`, `v1.3`, `v2`); npm versi
 | `0.4.x` | v1.3 | custom request headers (`Referer` / `Cookie` / `User-Agent`) on every attempt, validated at enqueue, redacted in output | released |
 | `0.4.1` | patch | missing aria2 is now a loud, actionable warning instead of a silent speed cliff; `download_status` reports the channel | released |
 | `0.5.x` | v2 part 1 | own segmented engine takes over transfers / aria2 becomes a lazy fallback / per-host concurrency budget / resume gate / source attribution | released (`0.5.9`) |
-| `1.0.0` | v2 | proxy resilience / torrents | in progress |
+| `0.6.x` | v2 part 2 | proxy support (config + env + `NO_PROXY`) / collapse detection at 20% and 60% / reconnect without spending retries | released (`0.6.0`) |
+| `1.0.0` | v2 | torrents | in progress |
 | `1.1.x` | v3 | user panel + callbacks into the agent | planned |
 
 **Why 0.x lasts until v2:** `1.0.0` means "the tool names and config keys will not change incompatibly". Only v2 touches the transport and the tool set, so that is where 1.0 belongs.

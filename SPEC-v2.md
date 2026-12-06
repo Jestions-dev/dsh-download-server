@@ -68,6 +68,21 @@
 13  崩塌即重连：断开 → Range 续上
 ```
 
+已落地（0.6.0）：
+
+- **11** `lib/proxy.js`：配置优先、环境变量兜底（`HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY`）、
+  `NO_PROXY`；`EnvHttpProxyAgent` 让每条请求自己决定走不走代理；socks 走 `Socks5ProxyAgent`。
+  探测、取段、直连兜底共用同一个 dispatcher。**必须用 undici 的 fetch** —— 全局 fetch 是内核里
+  另一份 undici，不认用户态 dispatcher（`invalid onRequestStart method`）。
+- **12** 速率检测改成两档：`collapsed`（< 基线 20%，一个窗口）、`degraded`（< 60% 持续 10 分钟）。
+  基线只活在单次请求内 —— 重连后要重新爬坡（实测约 340 秒），拿旧基线比会立刻误判。
+- **13** `collapsed` / `degraded` 走 `maxReconnects`（默认 50）而不是 `segmentAttempts`：
+  重连不换源、不算失败，从 part 偏移接着取，退避 1→5 秒。实测一个两小时的代理下载
+  塌七八次是常态，算成失败会在第四次直接毁掉作业。
+
+验证：本地起 CONNECT / absolute-form 两种代理的用例；真机用美国节点实测，直连 `api.ipify.org`
+超时、走代理拿到美国出口 IP，引擎用代理分段下完并算出归因。
+
 ### v2.x — 种子 / 磁力
 
 ```

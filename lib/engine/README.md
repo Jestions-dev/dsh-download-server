@@ -43,12 +43,35 @@ set.adoptDiskLengths(await store.lengths(count))   // 磁盘覆盖簿记
 ### ④ 两套检测独立，不能合并
 
 ```
-读超时      idlyTimeoutMs 内没有新字节     抓「连接开着但不来」
-窗口速率    连续 N 窗低于自己基线的 k 倍    抓「有字节但塌了」
+读超时      idleTimeoutMs 内没有新字节     抓「连接开着但不来」
+窗口速率    掉到自己基线的比例            抓「有字节但塌了」
 ```
 
 前者抓不到变慢，后者抓不到挂死。合并成一个「慢」的判断，就一定会漏掉一种。
 **漏掉的那种就是「看起来在跑」。**
+
+速率那一档分两层，是实测逼出来的：
+
+```
+collapsed    < 基线的 20%，1 个窗口就动手
+             代理实测 17.5 分钟 / 1.2 GB 处塌到 3%，而且停滞窗口是 0 ——
+             读超时永远不触发，等下去只是干耗
+
+degraded     < 基线的 60%，且持续 10 分钟
+             抓「降了一半但一直不断」：它不触发崩塌阈值，却能把总时长拖到两倍
+```
+
+基线是**本次请求内**的最大窗口速率，跨请求不保留 —— 重连之后的连接要重新爬坡
+（实测约 340 秒回到稳态），拿旧基线去比会立刻误判成崩塌。
+
+### ⑤ 崩塌是重连，不是失败
+
+`collapsed` / `degraded` 不走 `segmentAttempts`，走 `maxReconnects`（默认 50）。
+
+理由很实在：一个两小时的代理下载塌七八次是常态，如果每次都算一次失败，
+第四个崩塌就足以让整个作业失败 —— 而那正是代理线路上最不该发生的事。
+重连时**不换源**（同一个源自己的问题，换源没意义），从 part 文件的偏移接着取，
+退避 1s 起、每次加 1s、最多 5s。
 
 ## 错误码与处置
 
@@ -60,9 +83,30 @@ set.adoptDiskLengths(await store.lengths(count))   // 磁盘覆盖簿记
 | `range-mismatch` | Content-Range 起点/416/多给 | 清掉该段，换源重来 |
 | `total-mismatch` | 总长变了，文件被替换 | 整个 job `file-changed`，不用旧段拼新文件 |
 | `stall` | 读超时 | 重试（可能换源） |
-| `slow` | 窗口速率持续偏低 | 重试（可能换源） |
+| `collapsed` | 速率塌到基线的 20% 以下 | **重连**，不换源、不算失败 |
+| `degraded` | 速率长期低于基线的 60% | **重连**，不换源、不算失败 |
 | `http` | 其它状态码，带 `status` | 重试 / 换源；`status === 429` 额外触发配额退档 |
 | `content-encoding` | 服务器硬压（gzip/br），不是 identity | 重试 / 换源。**绝不能把这些字节当正文写** |
+
+## 代理（`lib/http.js` + `lib/proxy.js`）
+
+引擎本身不知道代理，它只接受一个 `dispatcher`；**探测与传输必须拿到同一个**。
+
+```
+构造      new ProxyAgent(url) / EnvHttpProxyAgent（读 env 与 NO_PROXY）
+传入      Engine({ dispatcher })、Transport({ dispatcher })
+每处请求   probeSource、fetchSegment、transport 的 HEAD 与直连兜底
+```
+
+两条踩过的坑，都写进了 `lib/http.js` 的注释：
+
+```
+① 不能用全局 fetch
+   Node 把 undici 编译进内核，那是另一份；用户态 dispatcher 传给它
+   会得到 "invalid onRequestStart method" —— 只在配了代理时才炸，平时看不出来
+② http 目标走 absolute-form，https 目标才走 CONNECT
+   只实现 CONNECT 的测试代理会回 400，看起来像"代理坏了"
+```
 
 ## 压缩与 Range 不兼容（`content-encoding`）
 
@@ -155,12 +199,17 @@ Node 的 `fetch` 默认发 `accept-encoding: gzip, deflate`，所以这条得显
 ```
 test/engine-segments.test.mjs     18 例   切段、进度、恢复、垃圾判定
 test/engine-store.test.mjs        16 例   原子写、偏移核对、拼接拒绝残缺
-test/engine-fetcher.test.mjs      16 例   六种坏服务器 + 两套检测
-test/engine-quota.test.mjs        14 例   配额规则 + 端到端退档
+test/engine-fetcher.test.mjs      18 例   六种坏服务器 + 两套检测（含崩塌与慢性降级）
+test/engine-quota.test.mjs        17 例   配额规则 + 端到端退档 + 显式请求抬高上限
 test/engine-coordinator.test.mjs  12 例   端到端、重试、续传、换文件、单流
-test/engine-gate.test.mjs         11 例   校验值归一化、判定、等长替换拦截
-test/engine-sources.test.mjs       3 例   归因计数与落盘
+test/engine-reconnect.test.mjs     2 例   崩塌后重连、重连上限
+test/engine-encoding.test.mjs      3 例   压缩与 Range 不兼容
+test/engine-gate.test.mjs         11 例   校验值归一化、判定、等长替换拦截（需插件侧 queue）
+test/engine-sources.test.mjs       4 例   归因计数与落盘（需插件侧 queue）
 ```
+
+前七个属于引擎本身，可以单独发成 `dsh-dl-engine`；后两个测的是和插件队列的集成，
+只在本仓库里跑。
 
 跑：`node --test test/engine-*.test.mjs`
 

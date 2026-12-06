@@ -278,15 +278,17 @@ test('读超时：连接开着但一个字都不来 → stall（这是我自己�
   }
 })
 
-test('窗口速率：先快后慢、但一直有字节 → slow（20% 的崩塌阈值抓不到这一档）', async () => {
+test('崩塌：先猛吐一批，然后掉到基线的 3% —— 一个窗口就该动手', async () => {
   const srv = await serve((req, res) => {
+    // 范围要开得比突发量大得多，否则服务器声明的 content-length 会先被写满，
+    // 客户端看到的是「正常结束」而不是「崩塌」。
     res.writeHead(206, {
-      'content-range': `bytes 0-99999/100000`,
-      'content-length': '100000',
+      'content-range': `bytes 0-9999999/10000000`,
+      'content-length': '10000000',
     })
     // 先猛吐一批，把基线拉高
-    for (let i = 0; i < 5; i += 1) res.write(Buffer.alloc(8192))
-    // 之后每次只给 1 字节，但绝不沉默
+    for (let i = 0; i < 20; i += 1) res.write(Buffer.alloc(16384))
+    // 之后每次只给 1 字节，但绝不沉默 —— 读超时永远不触发
     const trickle = setInterval(() => {
       if (res.writableEnded) return
       res.write(Buffer.alloc(1))
@@ -296,16 +298,98 @@ test('窗口速率：先快后慢、但一直有字节 → slow（20% 的崩塌�
   const sink = collector()
   try {
     await assert.rejects(
-      () => fetchSegment({
-        url: srv.url,
-        start: 0,
-        end: 99999,
-        write: sink.write,
-        limits: { idleTimeoutMs: 5000, windowMs: 100, warmupMs: 0, slowRatio: 0.5, slowWindows: 3, tickMs: 20 },
-      }),
-      (error) => error.code === 'slow' && /below/.test(error.message),
+      () =>
+        fetchSegment({
+          url: srv.url,
+          start: 0,
+          end: 9999999,
+          write: sink.write,
+          limits: { idleTimeoutMs: 5000, windowMs: 100, warmupMs: 0, collapseRatio: 0.2, collapseWindows: 1, tickMs: 20 },
+        }),
+      (error) => error.code === 'collapsed' && /collapsed to/.test(error.message),
     )
     assert.ok(sink.bytes > 0, '它是有字节的 —— 所以只有速率检测抓得到')
+  } finally {
+    srv.server.closeAllConnections?.()
+    await srv.close()
+  }
+})
+
+test('慢性降级：掉到基线的四成、持续够久 → degraded（崩塌阈值抓不到这一档）', async () => {
+  const srv = await serve((req, res) => {
+    res.writeHead(206, {
+      'content-range': `bytes 0-4999999/5000000`,
+      'content-length': '5000000',
+    })
+    // 基线：每 20ms 8 KB ≈ 400 KB/s
+    const fast = setInterval(() => {
+      if (res.writableEnded) return
+      res.write(Buffer.alloc(8192))
+    }, 20)
+    // 60ms 之后降到每 20ms 3 KB ≈ 150 KB/s —— 约 37% 基线，
+    // 高于崩塌阈值（20%）所以不会被 collapse 抓到，低于降级阈值（60%）。
+    const slow = setTimeout(() => {
+      clearInterval(fast)
+      const trickle = setInterval(() => {
+        if (res.writableEnded) return
+        res.write(Buffer.alloc(3072))
+      }, 20)
+      res.on('close', () => clearInterval(trickle))
+    }, 60)
+    res.on('close', () => {
+      clearInterval(fast)
+      clearTimeout(slow)
+    })
+  })
+  const sink = collector()
+  try {
+    await assert.rejects(
+      () =>
+        fetchSegment({
+          url: srv.url,
+          start: 0,
+          end: 4999999,
+          write: sink.write,
+          // degradeMs 压短，不然这条要跑十分钟
+          limits: { idleTimeoutMs: 5000, windowMs: 100, warmupMs: 0, collapseRatio: 0.2, degradeRatio: 0.6, degradeMs: 350, tickMs: 20 },
+        }),
+      (error) => error.code === 'degraded' && /below 60%/.test(error.message),
+    )
+  } finally {
+    srv.server.closeAllConnections?.()
+    await srv.close()
+  }
+})
+
+test('速率正常时不误报：一直全速就一路下完', async () => {
+  const srv = await serve((req, res) => {
+    res.writeHead(206, {
+      'content-range': `bytes 0-99999/100000`,
+      'content-length': '100000',
+    })
+    let sent = 0
+    const pump = setInterval(() => {
+      if (res.writableEnded) return
+      const chunk = Buffer.alloc(Math.min(8192, 100000 - sent))
+      sent += chunk.length
+      res.write(chunk)
+      if (sent >= 100000) {
+        clearInterval(pump)
+        res.end()
+      }
+    }, 5)
+    res.on('close', () => clearInterval(pump))
+  })
+  const sink = collector()
+  try {
+    await fetchSegment({
+      url: srv.url,
+      start: 0,
+      end: 99999,
+      write: sink.write,
+      limits: { idleTimeoutMs: 5000, windowMs: 100, warmupMs: 0, tickMs: 20 },
+    })
+    assert.equal(sink.bytes, 100000, '全速下载不该被任何一档误杀')
   } finally {
     srv.server.closeAllConnections?.()
     await srv.close()

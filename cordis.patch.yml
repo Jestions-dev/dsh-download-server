@@ -15,7 +15,12 @@
         aria2Path: ''
         aria2Port: 16801
         speedLimitKbps: 0
+        # Empty means "read HTTPS_PROXY / HTTP_PROXY / ALL_PROXY"; if none is set,
+        # transfers go direct. Setting it here wins over the environment.
         proxy: ''
+        # Comma-separated hosts that must bypass the proxy (.example.com, localhost).
+        # Has no effect for socks proxies.
+        noProxy: ''
         defaultDownloadDir: ''
         checkpointSeconds: 30
         autoResumeOnSessionReopen: true

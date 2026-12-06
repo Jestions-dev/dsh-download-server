@@ -86,16 +86,30 @@ async function main() {
   const engineSrc = path.join(REPO, 'lib', 'engine')
   const libCount = await copyTree(engineSrc, path.join(STAGE, 'lib', 'engine'), (entry) => entry.isFile() && entry.name.endsWith('.js'))
 
-  // 2) 测试：只带引擎那几组
+  // 1b) lib/http.js —— fetcher 通过 `../http.js` 引入它（undici 的 fetch）。
+  //     不复制过去的话，发出去的引擎包一 import 就 ERR_MODULE_NOT_FOUND。
+  await fs.mkdir(path.join(STAGE, 'lib'), { recursive: true })
+  await fs.copyFile(path.join(REPO, 'lib', 'http.js'), path.join(STAGE, 'lib', 'http.js'))
+
+  // 2) 测试：只带**引擎自己的**那几组。
+  //    engine-gate 与 engine-sources 测的是插件的队列集成（它们 import ../lib/queue.js），
+  //    那个文件不在这个包里 —— 带过去只会让自测红着，红的还是不存在的东西。
+  const PLUGIN_ONLY_TESTS = /^engine-(gate|sources)\.test\.mjs$/
   const testSrc = path.join(REPO, 'test')
-  const testCount = await copyTree(testSrc, path.join(STAGE, 'test'), (entry) => entry.isFile() && /^engine-.*\.test\.mjs$/.test(entry.name))
+  const testCount = await copyTree(
+    testSrc,
+    path.join(STAGE, 'test'),
+    (entry) => entry.isFile() && /^engine-.*\.test\.mjs$/.test(entry.name) && !PLUGIN_ONLY_TESTS.test(entry.name),
+  )
 
   // 3) README 用引擎自己那份（它写的就是这个库的不变量和错误码）
   await fs.copyFile(path.join(engineSrc, 'README.md'), path.join(STAGE, 'README.md'))
   // 4) LICENSE 跟本体一致
   await fs.copyFile(path.join(REPO, 'LICENSE'), path.join(STAGE, 'LICENSE'))
 
-  const pkg = {
+  const pkg = JSON.parse(await fs.readFile(path.join(REPO, 'package.json'), 'utf8'))
+  const engineDeps = { undici: (pkg.dependencies?.undici ?? '^8.0.0').replace(/^[^0-9]*/, '') }
+  const engine = {
     name: PKG_NAME,
     version,
     description:
@@ -110,6 +124,8 @@ async function main() {
       './package.json': './package.json',
     },
     files: ['lib', 'test', 'README.md', 'LICENSE'],
+    // http.js 用的是 undici 的 fetch（全局 fetch 不认代理 dispatcher），所以引擎不是零依赖。
+    dependencies: { undici: `^${engineDeps.undici}` },
     // 不加路径参数：node --test 会自己发现 test/*.test.mjs。
     // 写成 `node --test test/` 会被当成"跑一个叫 test 的文件"。
     scripts: { test: 'node --test' },
@@ -124,14 +140,21 @@ async function main() {
     homepage: 'https://github.com/Jestions-dev/dsh-download-server#readme',
     bugs: { url: 'https://github.com/Jestions-dev/dsh-download-server/issues' },
   }
-  await fs.writeFile(path.join(STAGE, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`, 'utf8')
+  await fs.writeFile(path.join(STAGE, 'package.json'), `${JSON.stringify(engine, null, 2)}\n`, 'utf8')
 
   console.log(`${PKG_NAME}@${version}`)
   console.log(`  暂存目录  ${STAGE}`)
   console.log(`  引擎源码  ${libCount} 个文件`)
   console.log(`  测试      ${testCount} 个文件`)
 
-  // 5) 打包前先让包自己跑一遍测试，避免把坏的东西推上去
+  // 5) 打包前先让包自己跑一遍测试，避免把坏的东西推上去。
+  //    要先装依赖：lib/http.js 用的是 undici 的 fetch（全局 fetch 不认代理 dispatcher），
+  //    暂存目录里没有 node_modules 的话，引擎连 import 都过不去。
+  console.log('  安装依赖用于自测…')
+  run('npm.cmd', ['install', '--omit=dev', '--no-audit', '--no-fund', '--registry', 'https://registry.npmjs.org/'], {
+    cwd: STAGE,
+    quiet: true,
+  })
   const testRun = spawnSync(process.execPath, ['--test'], { cwd: STAGE, encoding: 'utf8' })
   const summary = (testRun.stdout ?? '').split('\n').filter((line) => /^# (tests|pass|fail)/.test(line)).join('  ')
   if (testRun.status !== 0) {

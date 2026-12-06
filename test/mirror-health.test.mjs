@@ -13,22 +13,18 @@ import test from 'node:test'
 import { Transport } from '../lib/transport.js'
 
 /**
- * 临时替换全局 fetch，按 url 决定行为，并记录每次调用。
+ * 造一个替身 fetch，按 url 决定行为，并记录每次调用。
+ * 用注入而不是替换 globalThis：transport 用的是 undici 的 fetch（lib/http.js），
+ * 替换全局对它是无效的 —— 那会让测试假装通过了。
  * @param {(url: string) => Response | Promise<Response>} handler
  */
-function withFetch(handler) {
-  const real = globalThis.fetch
+function stubFetch(handler) {
   const calls = []
-  globalThis.fetch = async (url) => {
+  const impl = async (url) => {
     calls.push(String(url))
     return handler(String(url))
   }
-  return {
-    calls,
-    restore() {
-      globalThis.fetch = real
-    },
-  }
+  return { calls, impl }
 }
 
 const okHead = (length = 100) =>
@@ -37,12 +33,12 @@ const okHead = (length = 100) =>
 const URLS = ['https://origin.test/f.bin', 'https://mirror.test/f.bin']
 
 test('连不上的镜像会被丢掉，并按 host 记住 —— 后续 job 不再探它', async () => {
-  const stub = withFetch((url) => {
+  const stub = stubFetch((url) => {
     if (url.includes('mirror.test')) throw new TypeError('fetch failed')
     return okHead()
   })
   try {
-    const transport = new Transport({ mirrorDeadMinutes: 30 }, () => {})
+    const transport = new Transport({ mirrorDeadMinutes: 30, fetchImpl: stub.impl }, () => {})
 
     const first = await transport.verifiedUrls(URLS)
     assert.deepEqual(first, ['https://origin.test/f.bin'], '连不上的镜像不能进候选')
@@ -57,17 +53,16 @@ test('连不上的镜像会被丢掉，并按 host 记住 —— 后续 job 不�
       '第二次不该再探已知死掉的 host',
     )
   } finally {
-    stub.restore()
   }
 })
 
 test('过期的「死」记录会重新探一次', async () => {
-  const stub = withFetch((url) => {
+  const stub = stubFetch((url) => {
     if (url.includes('mirror.test')) throw new TypeError('fetch failed')
     return okHead()
   })
   try {
-    const transport = new Transport({ mirrorDeadMinutes: 0 }, () => {})
+    const transport = new Transport({ mirrorDeadMinutes: 0, fetchImpl: stub.impl }, () => {})
     await transport.verifiedUrls(URLS)
     await transport.verifiedUrls(URLS)
     assert.equal(
@@ -76,17 +71,16 @@ test('过期的「死」记录会重新探一次', async () => {
       'TTL 为 0 时每次都要重新探',
     )
   } finally {
-    stub.restore()
   }
 })
 
 test('镜像返回 404 不算 host 死了 —— 只是这个镜像没这个文件', async () => {
-  const stub = withFetch((url) => {
+  const stub = stubFetch((url) => {
     if (url.includes('mirror.test')) return new Response(null, { status: 404 })
     return okHead()
   })
   try {
-    const transport = new Transport({ mirrorDeadMinutes: 30 }, () => {})
+    const transport = new Transport({ mirrorDeadMinutes: 30, fetchImpl: stub.impl }, () => {})
     const urls = await transport.verifiedUrls(URLS)
     assert.deepEqual(urls, ['https://origin.test/f.bin'], '长度对不上，不能进候选')
     assert.equal(transport.deadMirrors.has('mirror.test'), false, '404 不能判成 host 死了')
@@ -95,17 +89,15 @@ test('镜像返回 404 不算 host 死了 —— 只是这个镜像没这个文�
     await transport.verifiedUrls(URLS)
     assert.equal(stub.calls.filter((u) => u.includes('mirror.test')).length, 2)
   } finally {
-    stub.restore()
   }
 })
 
 test('长度和 ETag 都对得上的镜像会被保留', async () => {
-  const stub = withFetch(() => okHead(100))
+  const stub = stubFetch(() => okHead(100))
   try {
-    const transport = new Transport({}, () => {})
+    const transport = new Transport({ fetchImpl: stub.impl }, () => {})
     const urls = await transport.verifiedUrls(URLS)
     assert.deepEqual(urls, URLS, '同源校验通过就该用')
   } finally {
-    stub.restore()
   }
 })
