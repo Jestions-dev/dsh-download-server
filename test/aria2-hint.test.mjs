@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { Queue } from '../lib/queue.js'
-import { Transport, aria2InstallHint } from '../lib/transport.js'
+import { Transport, aria2InstallHint, findAria2 } from '../lib/transport.js'
 
 /**
  * SPEC §11.4 —— aria2 缺失要【说出来】（0.4.1）。
@@ -97,6 +97,29 @@ test('modeInfo() 在缺 aria2 时带上 hint，正常时只报 mode', async () =
   // 没降级过的实例不该报缺失
   const fresh = new Transport({}, () => {})
   assert.deepEqual(fresh.modeInfo(), { mode: 'direct' })
+})
+
+test('lazyAria2：找得到二进制也不启动守护进程', async () => {
+  // 只有机器上真装了 aria2 才有意义；没有就没什么可测的
+  const binary = await findAria2()
+  if (!binary) return
+
+  const started = []
+  const transport = new Transport({ lazyAria2: true }, (level, message) => started.push([level, message]))
+  try {
+    await transport.init()
+    assert.equal(transport.aria2Missing, false, '二进制在，就不能报缺失')
+    assert.equal(transport.rpc, undefined, '懒启动：不该已经连上 RPC')
+    assert.equal(transport.mode, 'direct', '没启动就不该自称 aria2 模式')
+    // 得能从 modeInfo 里看出「装了但还没用」，否则读起来像「没装」
+    assert.equal(transport.modeInfo().aria2Idle, true)
+    assert.ok(
+      started.some(([, message]) => /will start it on first use/.test(message)),
+      `应当说清楚推迟的原因，实际日志：${JSON.stringify(started)}`,
+    )
+  } finally {
+    await transport.dispose()
+  }
 })
 
 test('download_status 的 health 里能看到 transport 状态', () => {
