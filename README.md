@@ -7,6 +7,9 @@ A persistent download queue for DeepSeek Harness.
 
 > Downloads should not live inside a session.
 
+[![dsh.so risk](https://cdn.dsh.so/badge/dsh-download-server.svg)](https://www.dsh.so/artifact/dsh-download-server/?ref=badge)
+[![dsh.so install · dsh 0.2.3-alpha.2](https://cdn.dsh.so/badge/install/dsh-download-server@0.2.3-alpha.2.svg)](https://www.dsh.so/artifact/dsh-download-server/?ref=badge-install)
+
 <img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.en.jpg" alt="DLS preview — a persistent download queue for DeepSeek Harness" />
 
 ---
