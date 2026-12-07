@@ -68,7 +68,7 @@ test('找不到 aria2 时不抛错，降级到 direct 并记住原因', async ()
   await withoutAria2OnPath(async () => {
     const logged = []
     const transport = new Transport(
-      { aria2Path: '/nonexistent/aria2c-does-not-exist' },
+      { aria2Path: '/nonexistent/aria2c-does-not-exist', aria2Candidates: [] },
       (level, message) => logged.push({ level, message }),
     )
 
@@ -86,7 +86,7 @@ test('找不到 aria2 时不抛错，降级到 direct 并记住原因', async ()
 
 test('modeInfo() 在缺 aria2 时带上 hint，正常时只报 mode', async () => {
   await withoutAria2OnPath(async () => {
-    const missing = new Transport({ aria2Path: '/nonexistent/aria2c' }, () => {})
+    const missing = new Transport({ aria2Path: '/nonexistent/aria2c', aria2Candidates: [] }, () => {})
     await missing.init()
     const info = missing.modeInfo()
     assert.equal(info.mode, 'direct')
