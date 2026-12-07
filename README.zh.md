@@ -9,13 +9,14 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/%E7%99%BD%E9%A5%AD-powered-EBCB8B?labelColor=2B2B3D" alt="白饭供能" />
-  <img src="https://img.shields.io/badge/%E5%BC%95%E6%93%8E-%E8%87%AA%E7%A0%94%E5%88%86%E6%AE%B5-2B2B3D" alt="引擎：自研分段下载器" />
+  <img src="https://img.shields.io/badge/%E5%BC%95%E6%93%8E-%E8%87%AA%E7%A0%94-2B2B3D" alt="引擎：自己写的，不是套壳" />
   <img src="https://img.shields.io/badge/DSH-plugin-2B2B3D" alt="DSH 插件" />
   <img src="https://img.shields.io/badge/aria2-optional-D97757" alt="aria2 可选" />
   <br />
   <a href="https://github.com/Jestions-dev/dsh-download-server/actions/workflows/test.yml"><img src="https://github.com/Jestions-dev/dsh-download-server/actions/workflows/test.yml/badge.svg?branch=main" alt="测试" /></a>
   <a href="https://www.dsh.so/artifact/dsh-download-server/?ref=badge"><img src="https://cdn.dsh.so/badge/dsh-download-server.svg" alt="dsh.so 风险" /></a>
   <a href="https://www.dsh.so/artifact/dsh-download-server/?ref=badge-install"><img src="https://cdn.dsh.so/badge/install/dsh-download-server@0.2.3-alpha.2.svg" alt="dsh.so 安装验证" /></a>
+  <br />
   <a href="https://www.npmjs.com/package/dsh-dl-server"><img src="https://img.shields.io/npm/v/dsh-dl-server" alt="npm 版本" /></a>
   <a href="https://www.npmjs.com/package/dsh-dl-server"><img src="https://img.shields.io/npm/dt/dsh-dl-server?label=total%20downloads" alt="累计下载" /></a>
   <a href="https://github.com/Jestions-dev/dsh-download-server/stargazers"><img src="https://img.shields.io/github/stars/Jestions-dev/dsh-download-server" alt="GitHub star" /></a>
