@@ -95,24 +95,25 @@ node scripts/release.mjs 0.6.0 --notes notes/0.6.0.md --dry-run   # 只检查，
 node scripts/release.mjs 0.6.0 --notes notes/0.6.0.md             # 真发
 ```
 
-它按顺序做七件事：跑测试 → 改号（`package.json` 与两份 README 里的安装行）→ 提交 →
-打 tag `v0.6.0` → 推 main 与 tag → **建 Release** → 等 GitHub Actions 把包发到 npm →
-挂三个附件（版本化 tgz、常青别名、引擎包）。
+它按顺序做四件事：跑测试 → 改号（`package.json` 与两份 README 里的安装行）→ 提交 →
+打 tag `v0.9.4` 并推。**本地就到此为止**，后面全在 CI。
 
-**注意顺序变了**：0.9.1 之前是「先本地发 npm，再建 Release」。现在发布由 CI 做，
-而 CI 的触发条件是 `release: published`，所以**Release 必须先建**。
+### 剩下的全在 CI 里
 
-### 包由 CI 发布，带签名证明
+推 tag 会触发 `.github/workflows/publish.yml`，它做：测试（Linux）→ `npm publish
+--provenance` → 打三个包 → 建 Release → 挂附件。本地脚本随后等 npm 认账并打链接。
 
-`.github/workflows/publish.yml` 在 release 发布时跑 `npm publish --provenance`。这个旗标
-需要一个 OIDC 令牌，只有 GitHub 托管的 runner 签得出来 —— 换来的是一份 Sigstore 签名，
-把「这个 tarball」和「这个 commit / 这个 workflow」钉在一起，用户能自己验：
+**顺序是故意的：先发 npm，成功之后才建 Release。** 反过来的话，一次失败的发布会留下
+一个空 Release —— 2026-12-07 的 v0.9.2 就是这么废掉的（最后删掉重发 0.9.3）。
+
+`npm publish --provenance` 需要一个 OIDC 令牌，只有 GitHub 托管的 runner 签得出来。
+换来的是一份 Sigstore 签名，把 tarball 和 commit/workflow 钉在一起，用户能自己验：
 
 ```sh
 npm audit signatures
 ```
 
-认证走 **Trusted Publishing**，仓库里**不存 npm token**。一次性设置（网页上点）：
+认证走 **Trusted Publishing**，仓库里不存 npm token。一次性设置（网页上点）：
 
 ```
 npmjs.com → dsh-dl-server → Settings → Trusted publishing
@@ -122,14 +123,15 @@ npmjs.com → dsh-dl-server → Settings → Trusted publishing
   Workflow filename   publish.yml
 ```
 
-CI 挂了的时候有逃生舱：`node scripts/release.mjs <版本> --notes … --local-publish`
-本地发一次，**没有 provenance**，签名那一栏会空着。只在紧急时用。
+CI 挂了就重跑那个 workflow —— tag 和提交都在，不需要重新发版。
 
 会直接拒绝的情况：
 
 ```
 正文含任何中日韩字符      这个仓库对外是英文
 正文短于 80 字符          写清楚这一版做了什么
+notes/<版本>.md 不存在    CI 的 Release 正文就是它
+tag 与 package.json 不一致 CI 里会红
 工作区不干净 / 不在 main / tag 已存在 / 版本不比当前新 / npm 上已有这个版本
 ```
 

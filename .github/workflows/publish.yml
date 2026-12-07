@@ -1,43 +1,41 @@
-# 发布到 npm —— 由 GitHub Actions 做，不是本地
+# 发布 —— tag 一推，剩下的全在这里做
 #
-# 为什么必须在这儿发：`npm publish --provenance` 需要一个 OIDC 身份令牌，而那个令牌
-# 只有 GitHub 托管的 runner 能签出来。它换来的是一份签名证明（Sigstore），把
-# 「这个 tarball」和「这个 commit / 这个 workflow」钉在一起，任何人都能验：
+# 触发：`push: tags: ['v*']`（release.mjs 推 tag 之后自动跑），或手动 dispatch。
+#
+# 为什么必须在这里发 npm：`npm publish --provenance` 需要一个 OIDC 身份令牌，只有
+# GitHub 托管的 runner 签得出来。换来的是一份 Sigstore 签名，把「这个 tarball」和
+# 「这个 commit / 这个 workflow」钉在一起，用户能自己验：
 #
 #   npm audit signatures
 #
-# 认证走 **Trusted Publishing**（npm 的受信任发布者），仓库里不存 npm token：
-#   npmjs.com → dsh-dl-server → Settings → Trusted publishing
-#   Publisher: GitHub Actions · Owner: Jestions-dev · Repository: dsh-download-server
-#   Workflow filename: publish.yml
+# 认证走 **Trusted Publishing**，仓库里不存 npm token：
+#   npmjs.com → dsh-dl-server → Settings → Trusted publishing → publish.yml
 #
-# 触发：release 发布（`release: published`）或手动 dispatch。
-#
-# 三道闸（都是踩出来的想法，不是仪式）：
-#   ① 预发布不碰 npm        `--tag latest` 的项目不该被一次 prerelease 推到 latest
-#   ② tag 必须等于 package.json 的版本
-#                          否则「改号提交 + 随手建个 Release」会把没发的版本发出去
-#   ③ 已经发过就跳过        重跑 workflow 修 CI 时不该因为 EEXIST 而变成失败
+# 顺序是故意的：**先发 npm，成功之后才建 Release**。反过来的话，一次失败的发布
+# 会留下一个空的 Release（2026-12-07 的 v0.9.2 就是这么废掉的）。
 
 name: publish
 
 on:
-  release:
-    types: [published]
+  push:
+    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to publish. Defaults to the ref this run was started from.
+        required: false
+        type: string
 
 permissions:
-  contents: read
+  contents: write # 建 Release、挂附件
   id-token: write # provenance 的签名靠它
 
 concurrency:
-  group: publish-npm
+  group: publish-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   publish:
-    # ① 预发布不自动发
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -47,7 +45,7 @@ jobs:
           node-version: '22'
           # **不要**加 registry-url：它会在 .npmrc 里写 ${NODE_AUTH_TOKEN}，并在没有
           # secret 时塞一个占位符 `XXXXX-XXXXX-XXXXX-XXXXX`。npm 见到 token 就不再走
-          # OIDC，结果是 404/401 而不是「用受信任发布者」。registry 默认就是 npmjs。
+          # OIDC，表现是 404 而不是「用受信任发布者」。registry 默认就是 npmjs。
           cache: npm
 
       - name: Install
@@ -59,32 +57,40 @@ jobs:
           npm install -g npm@latest
           npm --version
 
-      # ② tag 和 package.json 必须是同一个版本
-      - name: Version
-        id: version
+      # tag 和 package.json 必须是同一个版本，否则「改号提交 + 随手打个 tag」
+      # 会把没打算发的版本推上去。
+      - name: Resolve tag
+        id: tag
         run: |
+          tag="${{ inputs.tag }}"
+          if [ -z "$tag" ]; then tag="${{ github.ref_name }}"; fi
+          case "$tag" in
+            v*) ;;
+            *) echo "::error::not a version tag: $tag"; exit 1 ;;
+          esac
           version=$(node -p "require('./package.json').version")
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [ "${{ github.event_name }}" = "release" ]; then
-            tag="${{ github.event.release.tag_name }}"
-            if [ "$tag" != "v$version" ]; then
-              echo "::error::tag $tag does not match package.json v$version"
-              exit 1
-            fi
-            echo "tag $tag matches package.json v$version"
+          if [ "$tag" != "v$version" ]; then
+            echo "::error::tag $tag does not match package.json v$version"
+            exit 1
           fi
+          if [ ! -f "notes/$version.md" ]; then
+            echo "::error::notes/$version.md is missing — the Release body comes from it"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "$tag = v$version"
 
       - name: Test
         run: npm test
 
-      # ③ 已经发过的版本：跳过发布而不是失败（重跑 workflow 修 CI 是正常操作）
       - name: Already published?
         id: published
         run: |
-          if npm view "dsh-dl-server@${{ steps.version.outputs.version }}" version \
+          if npm view "dsh-dl-server@${{ steps.tag.outputs.version }}" version \
               --registry https://registry.npmjs.org >/dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "v${{ steps.version.outputs.version }} is already on npm — skipping publish"
+            echo "0.${{ steps.tag.outputs.version }} is already on npm — skipping publish"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
@@ -94,5 +100,33 @@ jobs:
         if: steps.published.outputs.exists == 'false'
         run: npm publish --provenance --access public
 
-      - name: Where
-        run: echo "https://www.npmjs.com/package/dsh-dl-server/v/${{ steps.version.outputs.version }}"
+      # 三个附件：版本化 tgz、常青别名、引擎单独一份。
+      # 常青别名是给**链接**用的 —— `latest/download/` 只解析 latest，文件名照字面取，
+      # 带版本号的话下次发版就 404，而且不会有人察觉。
+      - name: Pack
+        id: pack
+        run: |
+          name=$(npm pack --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s)[0].filename))")
+          cp "$name" dsh-dl-server.tgz
+          node scripts/pack-engine.mjs --version "${{ steps.tag.outputs.version }}" --json > engine.json
+          engine=$(node -e "const fs=require('fs');const l=fs.readFileSync('engine.json','utf8').split('\n').filter(x=>x.startsWith('{')).pop();console.log(JSON.parse(l).tarball)")
+          ls -l "$name" dsh-dl-server.tgz "$engine"
+          echo "assets=$name dsh-dl-server.tgz $engine" >> "$GITHUB_OUTPUT"
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          VERSION: ${{ steps.tag.outputs.version }}
+          ASSETS: ${{ steps.pack.outputs.assets }}
+        run: |
+          title=$(head -1 "notes/$VERSION.md" | sed 's/^# //')
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG exists — updating title and body"
+            gh release edit "$TAG" --title "$title" --notes-file "notes/$VERSION.md" --latest
+          else
+            gh release create "$TAG" --title "$title" --notes-file "notes/$VERSION.md" --latest
+          fi
+          # shellcheck disable=SC2086
+          gh release upload "$TAG" $ASSETS --clobber
+          gh release view "$TAG" --json assets --jq '.assets[].name'

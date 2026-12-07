@@ -118,8 +118,6 @@ async function main() {
   const notesFlag = argv.indexOf('--notes')
   const notesFile = notesFlag >= 0 ? argv[notesFlag + 1] : undefined
   const dryRun = argv.includes('--dry-run')
-// 逃生舱：CI 挂了的时候本地发一次。代价是没有 provenance —— 只在紧急时用。
-const localPublish = argv.includes('--local-publish')
 
   if (!version) die('用法：node scripts/release.mjs <0.0.0> --notes <文件.md> [--dry-run]')
   if (!notesFile) die('缺少 --notes <文件.md>：Release 正文要人写，不是脚本生成')
@@ -215,36 +213,16 @@ const localPublish = argv.includes('--local-publish')
   run('git', ['tag', '-a', tag, '-m', title])
   run('git', ['push', 'origin', 'main', tag], { retries: 2 })
 
-  // ---- 7. 建 Release（它同时是「发布到 npm」的触发条件）----------------
+  // ---- 7. 剩下的交给 CI --------------------------------------------------
   //
-  // 顺序被 provenance 改写了：包现在由 GitHub Actions 发布（`npm publish --provenance`），
-  // 而那个 workflow 的触发条件是 `release: published`。所以 Release 必须**先建**，
-  // 不能像以前那样「先发 npm、再建 release 挂附件」。
-  console.log('\n[4/7] 建 Release')
-  run('gh', [
-    'release',
-    'create',
-    tag,
-    '--repo',
-    GH_REPO,
-    '--title',
-    title,
-    '--notes-file',
-    path.resolve(REPO, notesFile),
-    '--latest',
-  ])
-  note('Release 已建，publish.yml 应该开始跑了')
-
-  // ---- 8. 等 CI 发到 npm ------------------------------------------------
-  console.log('\n[5/7] 等 GitHub Actions 发布到 npm（最多 10 分钟）')
-  if (localPublish) {
-    // 逃生舱：CI 坏了的时候本地发一次。**没有 provenance**，签名那一栏会空着。
-    console.warn('  ! --local-publish：本地发布，不会有 provenance')
-    run('npm.cmd', ['publish', '--access', 'public', '--registry', REGISTRY])
-  }
-  let live = localPublish
+  // tag 一推，publish.yml 就接手：测试 → npm publish（带 provenance）→ 打三个包
+  // → 建 Release → 挂附件。本地只负责「改号 + 提交 + tag + 推」。
+  //
+  // 顺序是 CI 里定的：先发 npm，成功之后才建 Release —— 反过来的话，一次失败的
+  // 发布会留下一个空的 Release（2026-12-07 的 v0.9.2 就是这么废掉的）。
+  console.log('\n[4/7] 等 GitHub Actions（发 npm + 建 Release + 挂附件，最多 10 分钟）')
+  let live = false
   for (let attempt = 0; attempt < 60; attempt += 1) {
-    if (live) break
     await sleep(10_000)
     const check = run('npm.cmd', ['view', `${PKG_NAME}@${version}`, 'version', '--registry', REGISTRY], {
       quiet: true,
@@ -265,37 +243,10 @@ const localPublish = argv.includes('--local-publish')
       `${version} 十分钟内没出现在 npm 上。\n` +
         `  先看 CI：https://github.com/${GH_REPO}/actions/workflows/publish.yml\n` +
         (runs.stdout?.trim() ? `  ${runs.stdout.trim().split('\n').slice(-3).join('\n  ')}\n` : '') +
-        `  Release 与 tag 都已经发出去了 —— CI 修好之后重跑那个 workflow 即可，不用重新发版。`,
+        `  tag 已经推上去了 —— CI 修好之后重跑那个 workflow 即可，不用重新发版。`,
     )
   }
   note('npm 已认 ✓')
-
-  // ---- 9. 挂 tgz（两个名字，见下）--------------------------------------
-  console.log('\n[6/7] 打包并挂到 Release')
-  // npm pack 会把文件名写成 ${name}-${version}.tgz，这正是给人下载的那份。
-  const packed = run('npm.cmd', ['pack', '--json', '--registry', REGISTRY], { quiet: true }).stdout
-  const [info] = JSON.parse(packed)
-  const versioned = path.join(REPO, info.filename)
-  // 不带版本号的别名是给**链接**用的：awesome-dsh-plugin 的规范里写明
-  // `latest/download/` 只解析 latest，文件名照字面取 —— 带版本号的话下次发版就 404。
-  const alias = path.join(REPO, `${PKG_NAME}.tgz`)
-  await fs.copyFile(versioned, alias)
-  run('gh', ['release', 'upload', tag, versioned, alias, '--repo', GH_REPO, '--clobber'])
-  await fs.rm(versioned, { force: true })
-  await fs.rm(alias, { force: true })
-
-  // 引擎单独一份（可选下载）。**不发到 npm**：那个包已经 deprecate 了，
-  // 而 GitHub Packages 装包要 PAT（连公开包也要），对插件用户是负担。
-  // 挂在 Release 上是唯一「不占名字、匿名可下」的地方。
-  const engineOut = run(process.execPath, ['scripts/pack-engine.mjs', '--version', version, '--json'], {
-    quiet: true,
-  }).stdout.trim()
-  const engineLine = engineOut.split('\n').filter((line) => line.startsWith('{')).pop()
-  if (engineLine) {
-    const { tarball } = JSON.parse(engineLine)
-    run('gh', ['release', 'upload', tag, tarball, '--repo', GH_REPO, '--clobber'])
-    note(`引擎     https://github.com/${GH_REPO}/releases/download/${tag}/dsh-dl-engine-${version}.tgz`)
-  }
 
   // ---- 9. 收尾 ----------------------------------------------------------
   console.log('\n[7/7] 完成\n')
