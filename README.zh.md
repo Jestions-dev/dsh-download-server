@@ -260,7 +260,7 @@ agent 会调 `download_enqueue` 两次拿到 `J#10` / `J#11`，然后 `download_
 
 - [SPEC.md](SPEC.md) —— v1 的设计说明：同类插件对比、从 PCL2 借了什么、v1 的取舍
 - [SPEC-v2.md](SPEC-v2.md) —— 冻结的 v2 范围：需求、三条底线、十项任务各自落在哪
-- [lib/engine/README.md](lib/engine/README.md) —— 引擎的四条不变量、错误码处置、塑造了它的两个 bug
+- [lib/engine/README.md](lib/engine/README.md) —— 引擎的五条不变量、错误码处置，以及塑造了它的那些实测
 - [CONTRIBUTING.md](CONTRIBUTING.md) —— 代码布局、怎么跑测试、哪些地方别乱动
 - [SECURITY.md](SECURITY.md) —— 漏洞怎么报，什么算漏洞什么不算
 

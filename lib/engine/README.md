@@ -1,118 +1,128 @@
-# lib/engine — 自研分段引擎
+# lib/engine — the segmented engine
 
-替掉 aria2 的那一半。纯 Node，零运行时依赖，没有外部进程。
+The half that replaced aria2. Pure Node, no runtime dependencies, no external process.
 
-## 模块
+## Modules
 
 ```
-segments.js   进度模型：切法签名 + 每段下了多少          （纯逻辑，不碰 IO）
-store.js      part 文件、原子布局、顺序拼接              （只碰磁盘）
-fetcher.js    一次 HTTP 请求对不对                       （只碰网络）
-quota.js      每 host 连接预算：429 退档、冷静、恢复      （只算配额，不发请求）
-index.js      协调器：谁先谁后、失败了怎么办、校验         （不碰字节细节）
+segments.js   progress model: layout signature + per-segment bytes   (pure logic, no IO)
+store.js      part files, atomic layout, ordered merge               (disk only)
+fetcher.js    is this one HTTP response correct                      (network only)
+quota.js      per-host connection budget: 429 downshift, cooldown, recovery  (math only)
+index.js      coordinator: ordering, failure policy, verification    (never touches bytes)
 ```
 
-依赖方向是单向的：`index → {fetcher, store, segments, quota}`，其余互不认识。
-**改任何一块之前先看这个方向** —— 跨层调用是这套东西最容易烂掉的地方。
+Dependencies point one way: `index → {fetcher, store, segments, quota}`, and the rest do not know
+each other. **Read that direction before changing anything** — cross-layer calls are how this kind
+of code rots.
 
-## 四条不变量
+## Five invariants
 
-这几条不是风格偏好，每一条都对应一种已经付出过代价的失败。
+These are not style preferences. Each one corresponds to a failure that already cost us something.
 
-### ① 进度的事实来源是 part 文件的长度，不是簿记
+### ① Progress is the length of the part files, not the bookkeeping
 
-`SegmentSet.parts` 只是随 job 走的簿记。恢复时**必须**走：
+`SegmentSet.parts` is bookkeeping that travels with the job. On resume you **must** go through:
 
 ```js
-set.adoptDiskLengths(await store.lengths(count))   // 磁盘覆盖簿记
+set.adoptDiskLengths(await store.lengths(count))   // disk overrides bookkeeping
 ```
 
-反例（真实存在）：预分配单文件之后，`stat.size !== total` 恒等于 `false`，
-完成判据变成恒真；清单和数据又都没有 fsync 屏障。见 `research/笔记-…ollamadou`。
+The counterexample is real: after preallocating a single file, `stat.size !== total` is always
+false, so "is it done" becomes always true; and neither the manifest nor the data had an fsync
+barrier. The research notes in `research/` in the main repository have the incident.
 
-### ② 拿不到进度记录就整份作废，不猜
+### ② No progress record means start over, not guess
 
-`SegmentSet.restore` 只在「布局签名一致 **且** parts 合法」时才复用。
-少一样就 `reset: true`，调用方删掉整个 part 目录。**重下比猜便宜。**
+`SegmentSet.restore` reuses state only when the layout signature matches **and** the parts are
+valid. Missing either one sets `reset: true` and the caller deletes the whole part directory.
+**Re-downloading is cheaper than guessing.**
 
-### ③ 服务器无视 Range 时，有已下数据就必须从头重来
+### ③ When the server ignores Range, existing bytes must be thrown away
 
-`fetcher` 遇到 `200 + start > 0` 直接抛 `range-ignored`，一个字节都不写。
-按追加处理会产出「长度对、内容错」的文件 —— 这是最阴的失败模式。
+`fetcher` raises `range-ignored` on `200 + start > 0` and writes not a single byte. Appending
+would produce a file with the right length and the wrong contents — the most insidious failure
+mode there is.
 
-### ④ 两套检测独立，不能合并
-
-```
-读超时      idleTimeoutMs 内没有新字节     抓「连接开着但不来」
-窗口速率    掉到自己基线的比例            抓「有字节但塌了」
-```
-
-前者抓不到变慢，后者抓不到挂死。合并成一个「慢」的判断，就一定会漏掉一种。
-**漏掉的那种就是「看起来在跑」。**
-
-速率那一档分两层，是实测逼出来的：
+### ④ Two detectors, independent, never merged
 
 ```
-collapsed    < 基线的 20%，1 个窗口就动手
-             代理实测 17.5 分钟 / 1.2 GB 处塌到 3%，而且停滞窗口是 0 ——
-             读超时永远不触发，等下去只是干耗
-
-degraded     < 基线的 60%，且持续 10 分钟
-             抓「降了一半但一直不断」：它不触发崩塌阈值，却能把总时长拖到两倍
+read timeout   no new bytes within idleTimeoutMs        catches "connected but silent"
+window rate    ratio against its own baseline           catches "bytes arrive but collapsed"
 ```
 
-基线是**本次请求内**的最大窗口速率，跨请求不保留 —— 重连之后的连接要重新爬坡
-（实测约 340 秒回到稳态），拿旧基线去比会立刻误判成崩塌。
+The first cannot see slowing down; the second cannot see a hang. Merge them into one "slow" verdict
+and you will miss one of the two every time. **The one you miss is "it looks like it is running".**
 
-### ⑤ 崩塌是重连，不是失败
+The rate tier has two levels because measurement demanded it:
 
-`collapsed` / `degraded` 不走 `segmentAttempts`，走 `maxReconnects`（默认 50）。
+```
+collapsed    below 20% of baseline, one window is enough
+             measured on a proxy line: collapsed to 3% at 17.5 minutes / 1.2 GB,
+             with a stall window of 0 — the read timeout never fires, waiting is pure waste
 
-理由很实在：一个两小时的代理下载塌七八次是常态，如果每次都算一次失败，
-第四个崩塌就足以让整个作业失败 —— 而那正是代理线路上最不该发生的事。
-重连时**不换源**（同一个源自己的问题，换源没意义），从 part 文件的偏移接着取，
-退避 1s 起、每次加 1s、最多 5s。
+degraded     below 60% of baseline for 10 minutes
+             catches "halved but never stops": under the collapse threshold, yet it doubles
+             the total time
+```
 
-## 错误码与处置
+The baseline is the best window rate **within this request** and is not carried across requests —
+a reconnected socket has to ramp up again (measured: about 340 s back to steady state), and
+comparing against an old baseline would immediately look like a collapse.
 
-`SegmentError.code` 决定协调器怎么做，**不要靠 message 匹配**。
+### ⑤ A collapse is a reconnect, not a failure
 
-| code | 含义 | 协调器处置 |
+`collapsed` / `degraded` do not consume `segmentAttempts`; they consume `maxReconnects` (default 50).
+
+The reason is practical: a two-hour proxy download collapsing seven or eight times is normal. If
+each one counted as a failure, the fourth would kill the job — exactly what must never happen on a
+proxied line. A reconnect **keeps the source** (a source's own slowdown is not fixed by changing
+sources), resumes from the part file's offset, and backs off 1 s, +1 s each time, capped at 5 s.
+
+## Error codes and what the coordinator does with them
+
+`SegmentError.code` is what the coordinator dispatches on. **Never match on the message.**
+
+| code | meaning | coordinator |
 |---|---|---|
-| `range-ignored` | 服务器回 200，但我们有已下数据 | 清掉该段，从 0 重来 |
-| `range-mismatch` | Content-Range 起点/416/多给 | 清掉该段，换源重来 |
-| `total-mismatch` | 总长变了，文件被替换 | 整个 job `file-changed`，不用旧段拼新文件 |
-| `stall` | 读超时 | 重试（可能换源） |
-| `collapsed` | 速率塌到基线的 20% 以下 | **重连**，不换源、不算失败 |
-| `degraded` | 速率长期低于基线的 60% | **重连**，不换源、不算失败 |
-| `http` | 其它状态码，带 `status` | 重试 / 换源；`status === 429` 额外触发配额退档 |
-| `content-encoding` | 服务器硬压（gzip/br），不是 identity | 重试 / 换源。**绝不能把这些字节当正文写** |
+| `range-ignored` | 200 for a ranged request, and we already have bytes | drop that segment, restart it from 0 |
+| `range-mismatch` | Content-Range start wrong / 416 / more bytes than asked | drop that segment, try another source |
+| `total-mismatch` | total length changed, the file was replaced | whole job `file-changed`; never stitch old bytes onto a new file |
+| `stall` | read timeout | retry (possibly another source) |
+| `collapsed` | rate fell below 20% of baseline | **reconnect**, same source, not a failure |
+| `degraded` | rate stayed below 60% of baseline | **reconnect**, same source, not a failure |
+| `http` | other status, carries `status` | retry / switch source; `status === 429` also downshifts the quota |
+| `content-encoding` | server compressed anyway (gzip/br) | retry / switch source. **Never write those bytes as content** |
 
-## 代理（`lib/http.js` + `lib/proxy.js`）
+## Proxy (`lib/http.js` + `lib/proxy.js`)
 
-引擎本身不知道代理，它只接受一个 `dispatcher`；**探测与传输必须拿到同一个**。
-
-```
-构造      new ProxyAgent(url) / EnvHttpProxyAgent（读 env 与 NO_PROXY）
-传入      Engine({ dispatcher })、Transport({ dispatcher })
-每处请求   probeSource、fetchSegment、transport 的 HEAD 与直连兜底
-```
-
-两条踩过的坑，都写进了 `lib/http.js` 的注释：
+The engine knows nothing about proxies; it accepts a `dispatcher`, and **probing and transfer must
+receive the same one**.
 
 ```
-① 不能用全局 fetch
-   Node 把 undici 编译进内核，那是另一份；用户态 dispatcher 传给它
-   会得到 "invalid onRequestStart method" —— 只在配了代理时才炸，平时看不出来
-② http 目标走 absolute-form，https 目标才走 CONNECT
-   只实现 CONNECT 的测试代理会回 400，看起来像"代理坏了"
+construct   new ProxyAgent(url) / EnvHttpProxyAgent (reads env and NO_PROXY)
+inject      Engine({ dispatcher }), Transport({ dispatcher })
+everywhere  probeSource, fetchSegment, transport's HEAD and direct fallback
 ```
 
-## 压缩与 Range 不兼容（`content-encoding`）
+Two pitfalls, both recorded in `lib/http.js`:
 
-**每个请求都必须带 `accept-encoding: identity`。** 这不是优化，是正确性要求。
+```
+① The global fetch cannot take a userland dispatcher
+   Node compiles undici into core; that is a different copy. Passing a userland
+   dispatcher to it yields "invalid onRequestStart method" — and only once a proxy is
+   configured, so it is invisible in normal use.
 
-实测 `raw.githubusercontent.com`（2026-12-06）：
+② http targets use absolute-form, https targets use CONNECT
+   A test proxy that implements only CONNECT answers 400, which reads as "the proxy is broken".
+```
+
+## Compression is incompatible with Range (`content-encoding`)
+
+**Every request must send `accept-encoding: identity`.** This is not an optimization; it is
+correctness.
+
+Measured on `raw.githubusercontent.com` (2026-12-06):
 
 ```
 HEAD  + gzip        → Content-Length: 222528, Content-Encoding: gzip
@@ -120,102 +130,113 @@ HEAD  + identity    → Content-Length: 956452
 GET   + Range + gzip→ Content-Range: bytes 0-99/222528
 ```
 
-分母变小了，说明 **Range 的偏移落在压缩流上**。按偏移取回来顺序拼接，
-得到的是一个 `.bin` 文件名的 gzip 正文：长度对、内容错，正是三条底线里的第一条。
+The denominator shrank, which means **the Range offsets land on the compressed stream**. Fetch by
+offset, concatenate in order, and you get a gzip body in a file named `.bin`: right length, wrong
+contents — the first of the three red lines.
 
-Node 的 `fetch` 默认发 `accept-encoding: gzip, deflate`，所以这条得显式压掉，
-三处都要：`fetcher.js`（取段）、`index.js` 的 `probeSource`（探测）、
-`transport.js` 的 `#probeHead` 与直连兜底。**探测端和取段端必须一致** ——
-否则两边算出的总长不同，会被误判成「远端换了文件」。
+Node's `fetch` sends `accept-encoding: gzip, deflate` by default, so this has to be suppressed in
+all three places: `fetcher.js` (segments), `probeSource` in `index.js`, and `transport.js`'s
+`#probeHead` plus its direct fallback. **Probe and transfer must agree** — otherwise the two
+compute different totals and it is misread as "the remote file changed".
 
-发现它的经过：GitHub raw 的下载一直报 `file-changed`，
-而那个 URL 的 HEAD / Range 单独看都是标准的 956452。
+How it was found: GitHub raw downloads kept reporting `file-changed`, while HEAD and Range on that
+same URL each looked like a normal 956452.
 
-协调器级错误：`segment-exhausted`（某段试满次数）、`file-changed`、`content-mismatch`（sha256 不符）、`stream-failed`（单流兜底也失败）。
+Coordinator-level errors: `segment-exhausted` (one segment used all its attempts), `file-changed`,
+`content-mismatch` (sha256 differs), `stream-failed` (the single-stream fallback failed too).
 
-## 续传门（`sameSource`）
+## The resume gate (`sameSource`)
 
-问的是「这次的源头，和上次记下的，还是同一个文件吗」。
-
-```
-比什么   总长 / ETag / Last-Modified
-跟谁比   跟**上一次探到的**比，不是跟磁盘上的比 ——
-         part 是按 job 存的，它自己是哪个版本的文件说不出来
-缺一边   放行。镜像常常不吐 ETag，不该因为对方少给一个头就把好源判死
-判出来   抛 file-changed。队列收到后清掉 part、清掉校验值，从零重下，
-         而且**不算一次失败**（重试同一个断点没有意义）
-```
-
-为什么必须有：远端把文件换成等长的新版本，续传会把新尾巴接在旧头上，
-长度对、内容错。**长度抓不到等长替换，那种只有 sha256 能证明**（那是调用方的事）。
-
-## 源归因（`sources`）
-
-每条 host 交付了多少字节、成功几次、失败几次。
+The question is: is this source still the same file as the one recorded last time?
 
 ```
-为什么记   分段并发时「谁在干活」不是看得出来 ——
-           8 条并发可能来自 3 个镜像，其中一条只贡献了几百 KB。
-           出事时得能回答「该怀疑谁」
-什么时候写  实时随 onProgress 上报；checkpoint 与成功返回时各落一次盘
-重启之后    还在。能回答「这个文件是从哪来的」
+compare     total length / ETag / Last-Modified
+against     what was probed **last time**, not what is on disk —
+            parts are stored per job and cannot say which version they belong to
+missing     allow it. Mirrors often publish no ETag; a good source should not be
+            condemned for omitting a header
+verdict     raise file-changed. The queue then drops the parts and the validator,
+            restarts from zero, and does **not** count it as a failure (retrying the
+            same checkpoint cannot help)
 ```
 
-## per-host 配额（quota.js）
+Why it must exist: a remote that swaps the file for a same-length new version would have the new
+tail appended onto the old head — right length, wrong contents. **Length cannot detect a same-length
+replacement; only sha256 can** (and that is the caller's job).
 
-起因是实测：**服务器按 IP 限并发**。Hetzner 对 8 条并发区间回了 6 个 429，OVH 回了 5 个。无脑开满等于白丢请求。
+## Source attribution (`sources`)
 
-```
-全局信号量    3 个 job × 8 条 = 24，没有全局上限时更多 job 就是更多连接
-每 host 池    每条 host 一个上限，被 429 教过就记住
-```
-
-三条不能动的规矩：
+How many bytes each host delivered, how often it succeeded, how often it failed.
 
 ```
-① 先占 host 槽，再占全局槽
-   反过来，一个被限流的 host 上排队的请求会握着全局槽把别的站点饿死
-
-② 429 折半，但同一个冷静期内只折一次
-   一次开满会同时回来好几个 429；每个都折的话 8 会一路掉到 1，比真实上限还低
-
-③ 恢复是每过一个窗口加一格，不是冷静期一过就加满
-   否则就是「撞限流 → 退 → 加满 → 再撞」
+why         with parallel segments "who is doing the work" is not visible —
+            8 connections may come from 3 mirrors, one of which contributed a few hundred KB.
+            When something goes wrong you need to know who to suspect
+when        reported live via onProgress; persisted at checkpoint and again on success
+after a restart  still there. It can answer "where did this file come from"
 ```
 
-学到的上限**不持久化**，重启归零 —— 临时故障不该变成永久拉黑，和镜像冷却是同一个取舍。
-`download_status` 的 `quota` 字段能看到每条 host 当前的上限、占用和冷静剩余。
+## Per-host quota (`quota.js`)
 
-## 两个容易踩的坑（都踩过）
-
-**并发认领。** 多 worker 同时调 `set.next()` 会拿到同一个段，各写一份、各 advance 一次，
-簿记翻倍并越过段长。`index.js#drain` 里用 `claimed` 集合挡这个 —— **别删**。
-
-**探不到总长时走单流。** `probeTotal` 返回 -1 就没法切段，改走一条流。
-两套检测仍然生效，只是没有分段收益。这条路径同样会写 `.part` 再改名。
-
-## 测试
+It started from a measurement: **servers limit concurrency per IP.** Hetzner answered 429 for 6 of
+8 concurrent ranges; OVH for 5. Opening everything wide just wastes requests.
 
 ```
-test/engine-segments.test.mjs     18 例   切段、进度、恢复、垃圾判定
-test/engine-store.test.mjs        16 例   原子写、偏移核对、拼接拒绝残缺
-test/engine-fetcher.test.mjs      18 例   六种坏服务器 + 两套检测（含崩塌与慢性降级）
-test/engine-quota.test.mjs        17 例   配额规则 + 端到端退档 + 显式请求抬高上限
-test/engine-coordinator.test.mjs  12 例   端到端、重试、续传、换文件、单流
-test/engine-reconnect.test.mjs     2 例   崩塌后重连、重连上限
-test/engine-encoding.test.mjs      3 例   压缩与 Range 不兼容
-test/engine-gate.test.mjs         11 例   校验值归一化、判定、等长替换拦截（需插件侧 queue）
-test/engine-sources.test.mjs       4 例   归因计数与落盘（需插件侧 queue）
+global semaphore   3 jobs × 8 = 24; without a global cap, more jobs simply means more sockets
+per-host pool      one limit per host, remembering what 429 taught it
 ```
 
-前七个属于引擎本身，可以单独发成 `dsh-dl-engine`；后两个测的是和插件队列的集成，
-只在本仓库里跑。
-
-跑：`node --test test/engine-*.test.mjs`
-
-## 还没做
+Three rules that must not change:
 
 ```
-代理（env proxy）                     v2.1
-失败原因的汇总（现在散在 lastError 与 segment-error 事件里）
+① Take the host slot before the global slot
+   Otherwise requests queued behind a throttled host hold global slots and starve every
+   other site.
+
+② Halve on 429, but only once per cooldown
+   Opening wide returns several 429s at once; halving for each of them drives 8 down to 1,
+   below the real limit.
+
+③ Recovery adds one slot per window, not everything at cooldown expiry
+   Otherwise it is throttle → back off → full → throttle again.
+```
+
+Learned limits are **not persisted** and reset on restart — a transient fault should not become a
+permanent ban. Same trade-off as mirror cooldowns. `download_status`'s `quota` field exposes each
+host's current limit, usage and remaining cooldown.
+
+## Two traps, both stepped in
+
+**Concurrent claiming.** Several workers calling `set.next()` at once can receive the same segment,
+each writes its own copy and advances twice, doubling the bookkeeping past the segment length.
+`index.js#drain` guards this with a `claimed` set — **do not delete it**.
+
+**No total means single stream.** When `probeTotal` returns -1 there is nothing to split, so it
+falls back to one stream. Both detectors still apply; the only loss is the parallel gain. That path
+also writes `.part` and renames.
+
+## Tests
+
+```
+test/engine-segments.test.mjs     18 cases  splitting, progress, restore, junk detection
+test/engine-store.test.mjs        16 cases  atomic writes, offset checks, refusing a partial merge
+test/engine-fetcher.test.mjs      18 cases  six broken servers + both detectors (including collapse and degrade)
+test/engine-quota.test.mjs        17 cases  quota rules + end-to-end downshift + explicit request raising the limit
+test/engine-coordinator.test.mjs  12 cases  end to end, retry, resume, replaced file, single stream
+test/engine-reconnect.test.mjs     2 cases  reconnect after collapse, reconnect ceiling
+test/engine-encoding.test.mjs      3 cases  compression is incompatible with Range
+test/engine-gate.test.mjs         11 cases  validator normalisation, judgement, same-length replacement (needs the plugin queue)
+test/engine-sources.test.mjs       4 cases  attribution counters and persistence (needs the plugin queue)
+```
+
+The first seven belong to the engine itself and ship as `dsh-dl-engine`; the last two test the
+integration with the plugin queue and stay in this repository.
+
+Run: `node --test test/engine-*.test.mjs`
+
+## Not done
+
+```
+env proxy                                  v2.1
+failure reasons in one place               currently spread between lastError and segment-error events
 ```

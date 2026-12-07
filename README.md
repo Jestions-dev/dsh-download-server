@@ -298,7 +298,7 @@ The last two rows are the point: **on a per-connection-throttled host, segmentat
 
 - [SPEC.md](SPEC.md) — the v1 design doc: comparison with the sibling plugins, what was borrowed from PCL2, and the v1 trade-offs
 - [SPEC-v2.md](SPEC-v2.md) — the frozen v2 scope: requirements, the three red lines, the ten tasks and where each one landed
-- [lib/engine/README.md](lib/engine/README.md) — the engine's four invariants, its error codes, and the two bugs that shaped it
+- [lib/engine/README.md](lib/engine/README.md) — the engine's five invariants, its error-code table, and the measurements that shaped it
 - [CONTRIBUTING.md](CONTRIBUTING.md) — layout, how to run the tests, what not to touch
 - [SECURITY.md](SECURITY.md) — how to report a vulnerability, and what counts as one
 

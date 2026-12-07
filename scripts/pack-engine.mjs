@@ -115,8 +115,63 @@ async function main() {
     (entry) => entry.isFile() && /^engine-.*\.test\.mjs$/.test(entry.name) && !PLUGIN_ONLY_TESTS.test(entry.name),
   )
 
-  // 3) README 用引擎自己那份（它写的就是这个库的不变量和错误码）
-  await fs.copyFile(path.join(engineSrc, 'README.md'), path.join(STAGE, 'README.md'))
+  // 3) README = 用法速览（英文）+ 引擎自己那份（不变量与错误码）
+  //
+  // 两半是给两种读者：拿到这个 tgz 的人第一件事是「怎么用」，维护的人要「为什么这样设计」。
+  // lib/engine/README.md 只有后者 —— 2026-12-07 发现 Release 上真的有人在下载引擎包，
+  // 就把前一半补上。对外一律英文，和仓库其余部分一致。
+  const USAGE = `# ${PKG_NAME}
+
+The segmented download engine from [DLS](https://github.com/Jestions-dev/dsh-download-server),
+usable on its own.
+
+DLS ships this engine inside the plugin — \`import { Engine } from 'dsh-dl-server/engine'\` — so
+this tarball is the same code for people who want it without the plugin. It is rebuilt at every
+release, and its own tests run before it is packed.
+
+## Usage
+
+\`\`\`js
+import { Engine } from '${PKG_NAME}'
+
+const engine = new Engine({
+  root: '/tmp/dls-parts',   // where the per-segment files live
+  concurrency: 8,           // parallel connections (default 8)
+})
+
+const result = await engine.run({
+  jobKey: 'ubuntu',                       // names the part directory
+  urls: ['https://example.com/big.iso'],  // tried in order; the first that answers wins
+  destPath: '/tmp/big.iso',
+  segmentCount: 8,                        // optional — the engine picks a count if omitted
+})
+
+console.log(result.bytes, result.segments) // total bytes, and bytes per segment
+\`\`\`
+
+To resume, hand back what the previous run left behind:
+
+\`\`\`js
+await engine.run({ jobKey: 'ubuntu', urls, destPath, expected: validator, resume: { parts } })
+\`\`\`
+
+\`expected\` is the source gate taken from a previous \`probeSource()\` (length / etag /
+last-modified). If the remote file changed, the run fails with \`file-changed\` instead of
+stitching a fresh tail onto stale bytes — that failure is the reason this engine exists.
+
+Failures are \`EngineError\` with a \`code\`: \`stalled\`, \`collapsed\`, \`degraded\`, \`http\`,
+\`range-ignored\`, \`range-mismatch\`, \`total-mismatch\`, \`content-encoding\`, \`file-changed\`,
+\`content-mismatch\`, \`no-body\`, \`stream-failed\`.
+
+## Design notes
+
+`;
+
+  await fs.writeFile(
+    path.join(STAGE, 'README.md'),
+    USAGE + (await fs.readFile(path.join(engineSrc, 'README.md'), 'utf8')),
+    'utf8',
+  )
   // 4) LICENSE 跟本体一致
   await fs.copyFile(path.join(REPO, 'LICENSE'), path.join(STAGE, 'LICENSE'))
 
