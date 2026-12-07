@@ -77,26 +77,40 @@ If you want that option available:
 ## Make your agent actually use it
 
 An agent installs nothing it was not told about. Left alone it reaches for `curl`, `wget` or a
-plain fetch — those are in its priors, DLS is not. Installed but never called is the most
-common way a plugin like this dies, and it looks exactly like "the plugin does not work".
+plain fetch — those are in its priors, DLS is not. Measured on 2026-12-07: a DSH agent given
+"download this 3.15 GB ISO" and no mention of DLS wrote its own `curl` + HTTP-Range splitter,
+took **14 minutes 41 seconds (3.75 MB/s)**, and never asked what else was available. The same
+machine, same mirror, through the queue: **47.9 seconds (68.9 MB/s)**.
 
-So tell it once, in the instructions it reads every session. Paste this into your global
-`AGENTS.md` (the same file that already tells it who it is):
+So since 0.9.0 the plugin announces itself: one short line in the system prompt, re-assembled
+every request, plus the live state of whatever is downloading. Nothing to configure, nothing to
+paste. Turn it off with `announce: false` if you would rather keep the prompt clean.
+
+```js
+// what the agent sees, always
+DLS: a persistent download queue. For large or slow downloads prefer download_enqueue over
+curl/wget — it segments, resumes, and keeps downloading across turns. download_wait blocks
+until done; do not poll download_status in a loop.
+
+// …and while something is in flight
+In flight: J#96 ubuntu.iso 327 MB/3.08 GB 68 MB/s
+```
+
+That second line is also the cheap half of completion notification: the agent sees the job
+progress every turn without polling anything.
+
+If you want it stronger — or you are on an older version — paste this into your global
+`AGENTS.md`:
 
 ```markdown
 ## Downloads
 
 Reach for DLS (`download_enqueue`) instead of curl / wget when the file is large (tens of MB
 or more), when one connection is being throttled, when the user may want to pause or resume,
-or when the transfer would outlive the turn — the queue keeps downloading while we talk about
-something else. A one-off small file is still faster with a plain fetch.
-
-`download_enqueue` returns a job id (`J#1042`) immediately. To wait for it, use
-`download_wait` (it blocks, default 60 s) — do not poll `download_status` in a loop, that trips
-duplicate-call detection. Sources that need a Referer / Cookie / User-Agent: pass `headers`.
+or when the transfer would outlive the turn. `download_enqueue` returns a job id (`J#1042`)
+immediately; `download_wait` blocks until it is done (default 60 s) — do not poll
+`download_status` in a loop. Sources needing a Referer / Cookie / User-Agent: pass `headers`.
 ```
-
-That is the whole trick. Two lines of instruction turn an installed plugin into a used one.
 
 ---
 
