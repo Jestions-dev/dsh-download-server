@@ -6,12 +6,18 @@
 #
 #   npm audit signatures
 #
-# 认证走 **Trusted Publishing**（npm 的受信任发布者），不需要在仓库里存 npm token：
+# 认证走 **Trusted Publishing**（npm 的受信任发布者），仓库里不存 npm token：
 #   npmjs.com → dsh-dl-server → Settings → Trusted publishing
 #   Publisher: GitHub Actions · Owner: Jestions-dev · Repository: dsh-download-server
 #   Workflow filename: publish.yml
 #
-# 触发方式：release 发布（`release: published`）或手动 dispatch。
+# 触发：release 发布（`release: published`）或手动 dispatch。
+#
+# 三道闸（都是踩出来的想法，不是仪式）：
+#   ① 预发布不碰 npm        `--tag latest` 的项目不该被一次 prerelease 推到 latest
+#   ② tag 必须等于 package.json 的版本
+#                          否则「改号提交 + 随手建个 Release」会把没发的版本发出去
+#   ③ 已经发过就跳过        重跑 workflow 修 CI 时不该因为 EEXIST 而变成失败
 
 name: publish
 
@@ -24,8 +30,14 @@ permissions:
   contents: read
   id-token: write # provenance 的签名靠它
 
+concurrency:
+  group: publish-npm
+  cancel-in-progress: false
+
 jobs:
   publish:
+    # ① 预发布不自动发
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,13 +51,40 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
 
+      # ② tag 和 package.json 必须是同一个版本
+      - name: Version
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "release" ]; then
+            tag="${{ github.event.release.tag_name }}"
+            if [ "$tag" != "v$version" ]; then
+              echo "::error::tag $tag does not match package.json v$version"
+              exit 1
+            fi
+            echo "tag $tag matches package.json v$version"
+          fi
+
       - name: Test
         run: npm test
 
+      # ③ 已经发过的版本：跳过发布而不是失败（重跑 workflow 修 CI 是正常操作）
+      - name: Already published?
+        id: published
+        run: |
+          if npm view "dsh-dl-server@${{ steps.version.outputs.version }}" version \
+              --registry https://registry.npmjs.org >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "v${{ steps.version.outputs.version }} is already on npm — skipping publish"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
       # --provenance 是这一整个 workflow 存在的理由。别去掉。
       - name: Publish
+        if: steps.published.outputs.exists == 'false'
         run: npm publish --provenance --access public
 
-      # 发布物已经在 npm 上了；把地址打出来，省得回头找。
       - name: Where
-        run: echo "https://www.npmjs.com/package/dsh-dl-server/v/$(node -p "require('./package.json').version")"
+        run: echo "https://www.npmjs.com/package/dsh-dl-server/v/${{ steps.version.outputs.version }}"
