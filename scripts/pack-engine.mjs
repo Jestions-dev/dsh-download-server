@@ -1,16 +1,19 @@
 #!/usr/bin/env node
 /**
- * 把 lib/engine/ 临时复制成一个独立的 npm 包，打包或发布。
+ * 把 lib/engine/ 复制成一个独立的 tgz，供**挂到 DLS 的 GitHub Release** 上。
  *
- * 为什么要"临时复制"而不是改仓库结构：插件本体（dsh-dl-server）的路径
- * 一旦变动，profile 里那条 `link:` 就得跟着改，改之前插件加载不到。
- * 引擎包又不需要被插件依赖（它是给别人用的同一套代码），
- * 所以发布时复制一份出去最省事，本体一行不动。
+ * 引擎本体其实已经随 dsh-dl-server 发布（在 lib/engine/ 里）。这里多打一份，是给
+ * 「不想装插件、只想用这套分段引擎」的人 —— 但**不再发 npm**：
+ *
+ *   - 独立的 `dsh-dl-engine` 包已经 deprecate（2026-12-07），指向 dsh-dl-server；
+ *   - GitHub Packages 装包要 PAT，连公开包也要，对插件用户是纯负担。
+ *
+ * 所以唯一不占名字、又匿名可下的地方就是 Release assets。
  *
  * 用法：
- *   node scripts/pack-engine.mjs                 只打包（产物在 dist/，不需要登录）
- *   node scripts/pack-engine.mjs --publish       真发布（需要先 npm adduser）
- *   node scripts/pack-engine.mjs --version 0.2.0 指定版本
+ *   node scripts/pack-engine.mjs                 版本跟 DLS 的 package.json 走
+ *   node scripts/pack-engine.mjs --json          最后一行输出 {"ok":true,"tarball":"…"}
+ *   node scripts/pack-engine.mjs --version 0.8.0 指定版本
  *
  * 复制清单必须和 lib/engine/ 保持一致：engine 的测试从 `../lib/engine/` 引入，
  * 所以暂存目录里要保留 lib/engine/ 这一层，不能把它们平铺到 lib/ 下。
@@ -30,12 +33,20 @@ const STAGE = path.join(os.tmpdir(), 'dsh-dl-engine-stage')
 /** 打好的 tgz 复制到这里，方便找；`*.tgz` 已在 .gitignore 里。 */
 const ARTIFACTS = path.join(REPO, 'dist')
 const PKG_NAME = 'dsh-dl-engine'
-const DEFAULT_VERSION = '0.1.0'
 
 const argv = process.argv.slice(2)
-const publish = argv.includes('--publish')
+const asJson = argv.includes('--json')
 const versionFlag = argv.indexOf('--version')
-const version = versionFlag >= 0 ? argv[versionFlag + 1] : DEFAULT_VERSION
+
+if (argv.includes('--publish')) {
+  console.error('不再发 npm：dsh-dl-engine 已 deprecate，引擎随 dsh-dl-server 发布，')
+  console.error('要单独一份就挂到 GitHub Release（发版脚本会自动做）。')
+  process.exit(1)
+}
+
+/** 默认版本跟 DLS 主包走 —— 免得出现「引擎 0.1.0 对应插件 0.7.1」这种对不上号的情况。 */
+const mainVersion = JSON.parse(await fs.readFile(path.join(REPO, 'package.json'), 'utf8')).version
+const version = versionFlag >= 0 ? argv[versionFlag + 1] : mainVersion
 
 if (!version || !/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version)) {
   console.error(`版本号不合法: ${version}`)
@@ -165,33 +176,24 @@ async function main() {
   }
   console.log(`  自测      ${summary}`)
 
-  // 6) 打包 / 发布
-  if (publish) {
-    // 认证也是按 registry 记的：token 在 ~/.npmrc 里挂在 registry.npmjs.org 名下，
-    // 对着镜像问 whoami 只会得到 ENEEDAUTH，看起来像"没登录"。
-    const who = run('npm.cmd', ['whoami', '--registry', 'https://registry.npmjs.org/']).trim()
-    if (!who) throw new Error('对 registry.npmjs.org 未认证，先跑 npm.cmd login --registry=https://registry.npmjs.org/')
-    console.log(`  身份      ${who} @ registry.npmjs.org`)
+  // 6) 打包
+  const out = run('npm.cmd', ['pack', '--json'], { cwd: STAGE })
+  const [info] = JSON.parse(out)
+  const staged = path.join(STAGE, info.filename)
+  await fs.mkdir(ARTIFACTS, { recursive: true })
+  // 文件名带上版本，落在 dist/（gitignored）
+  const tarball = path.join(ARTIFACTS, `${PKG_NAME}-${version}.tgz`)
+  await fs.copyFile(staged, tarball)
 
-    const out = run('npm.cmd', ['publish', '--access', 'public', '--registry', 'https://registry.npmjs.org/'], {
-      cwd: STAGE,
-    })
-    console.log(out.trim())
-    console.log(`\n已发布 ${PKG_NAME}@${version}`)
-  } else {
-    const out = run('npm.cmd', ['pack', '--json'], { cwd: STAGE })
-    const [info] = JSON.parse(out)
-    const staged = path.join(STAGE, info.filename)
-    await fs.mkdir(ARTIFACTS, { recursive: true })
-    const tarball = path.join(ARTIFACTS, info.filename)
-    await fs.copyFile(staged, tarball)
-    console.log(`\n  产物      ${tarball}`)
-    console.log(`  体积      ${(info.size / 1024).toFixed(1)} KB（解包 ${(info.unpackedSize / 1024).toFixed(1)} KB）`)
-    console.log(`  文件数    ${info.entryCount}`)
-    console.log('\n只打包、没发布。登录之后跑：')
-    console.log('  npm.cmd adduser')
-    console.log('  node scripts/pack-engine.mjs --publish')
+  if (asJson) {
+    console.log(JSON.stringify({ ok: true, tarball, version, size: info.size, files: info.entryCount }))
+    return
   }
+  console.log(`\n  产物      ${tarball}`)
+  console.log(`  体积      ${(info.size / 1024).toFixed(1)} KB（解包 ${(info.unpackedSize / 1024).toFixed(1)} KB）`)
+  console.log(`  文件数    ${info.entryCount}`)
+  console.log('\n  挂到 Release 上（发版脚本会自动做）；不要发 npm：')
+  console.log(`  gh release upload v${version} ${tarball}`)
 }
 
 main().catch((error) => {

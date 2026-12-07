@@ -96,7 +96,9 @@ node scripts/release.mjs 0.6.0 --notes notes/0.6.0.md             # 真发
 **链接**用的 —— `latest/download/` 只解析 `latest`，文件名照字面取，带版本号的话下次发版就 404，
 而且不会有人察觉。
 
-引擎包（`dsh-dl-engine`）单独发：`node scripts/pack-engine.mjs --publish`。
+引擎本体随插件发布（在 `lib/engine/` 里）。要单独一份就挂到 Release：发版脚本会自动
+把 `dist/dsh-dl-engine-<版本>.tgz` 一起上传，也可以手动 `node scripts/pack-engine.mjs` 后
+`gh release upload`。**不要发 npm** —— 独立的 `dsh-dl-engine` 包已经 deprecate，指向主包。
 
 ## 发现安全问题
 

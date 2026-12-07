@@ -266,6 +266,19 @@ async function main() {
   await fs.rm(versioned, { force: true })
   await fs.rm(alias, { force: true })
 
+  // 引擎单独一份（可选下载）。**不发到 npm**：那个包已经 deprecate 了，
+  // 而 GitHub Packages 装包要 PAT（连公开包也要），对插件用户是负担。
+  // 挂在 Release 上是唯一「不占名字、匿名可下」的地方。
+  const engineOut = run(process.execPath, ['scripts/pack-engine.mjs', '--version', version, '--json'], {
+    quiet: true,
+  }).stdout.trim()
+  const engineLine = engineOut.split('\n').filter((line) => line.startsWith('{')).pop()
+  if (engineLine) {
+    const { tarball } = JSON.parse(engineLine)
+    run('gh', ['release', 'upload', tag, tarball, '--repo', GH_REPO, '--clobber'])
+    note(`引擎     https://github.com/${GH_REPO}/releases/download/${tag}/dsh-dl-engine-${version}.tgz`)
+  }
+
   // ---- 9. 收尾 ----------------------------------------------------------
   console.log('\n[7/7] 完成\n')
   note(`npm      https://www.npmjs.com/package/${PKG_NAME}/v/${version}`)
