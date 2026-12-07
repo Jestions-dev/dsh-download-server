@@ -1,0 +1,43 @@
+# 每次 push / PR 就跑的测试，两个平台
+#
+# 为什么要有这个：2026-12-07 把发布搬进 CI 时，第一次跑就抓出 2 条只在 Windows 成立
+# 的测试（它们假设「清空 PATH 就等于没有 aria2」），第二次又抓出 1 条时序太紧的。
+# 那些 bug 一直在，只是从来只有一个平台在看。
+#
+# 所以这里跑矩阵：ubuntu + windows。任何一边红，PR 就不该合。
+
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Test
+        run: npm test

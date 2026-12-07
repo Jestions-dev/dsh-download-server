@@ -7,6 +7,7 @@
 
 > 下载不该活在会话里。
 
+[![测试](https://github.com/Jestions-dev/dsh-download-server/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Jestions-dev/dsh-download-server/actions/workflows/test.yml)
 [![dsh.so risk](https://cdn.dsh.so/badge/dsh-download-server.svg)](https://www.dsh.so/artifact/dsh-download-server/?ref=badge)
 [![dsh.so install · dsh 0.2.3-alpha.2](https://cdn.dsh.so/badge/install/dsh-download-server@0.2.3-alpha.2.svg)](https://www.dsh.so/artifact/dsh-download-server/?ref=badge-install)
 [![npm 版本](https://img.shields.io/npm/v/dsh-dl-server)](https://www.npmjs.com/package/dsh-dl-server)
