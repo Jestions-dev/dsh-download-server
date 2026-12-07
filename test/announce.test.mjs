@@ -47,7 +47,11 @@ test('登记的 section 有一句常驻提示，名字和顺序都对', () => {
   registerAnnouncement(ctx, { liveSummary: () => '' }, () => {})
   assert.ok(captured.section, '应当注册了一节')
   assert.equal(captured.section.name, 'dls')
-  assert.equal(captured.section.order, 40)
+  // 这个数字是硬编码的，不是 getSectionOrder 查出来的 ——
+  // 那张表是封闭的 keyof 联合，传未知名字会返回 undefined，
+  // 然后 section() 抛 "order must be a finite number"（2026-12-07 真的踩过）。
+  assert.equal(Number.isFinite(captured.section.order), true, 'order 必须是有限数字')
+  assert.equal(captured.section.order, 3200)
   assert.equal(captured.section.interpolate, false, '正文里有反引号，不能被插值')
 
   const text = captured.section.text()
@@ -55,6 +59,27 @@ test('登记的 section 有一句常驻提示，名字和顺序都对', () => {
   assert.match(text, /prefer/i)
   assert.match(text, /download_wait/)
   assert.ok(text.split('\n').length === 1, '没任务时只该有一行，成本要低')
+})
+
+test('section() 抛错时不拖垮插件，只记一条 warn', () => {
+  const logged = []
+  const ctx = {
+    inject(services, callback) {
+      callback({
+        systemPrompt: {
+          section() {
+            throw new TypeError('prompt section "dls" order must be a finite number')
+          },
+        },
+      })
+    },
+    effect() {
+      throw new Error('不该走到这里：注册失败就不该装 effect')
+    },
+  }
+  assert.doesNotThrow(() => registerAnnouncement(ctx, { liveSummary: () => '' }, (level, message) => logged.push([level, message])))
+  assert.equal(logged[0][0], 'warn')
+  assert.match(logged[0][1], /prompt section not registered/)
 })
 
 test('有任务时自动附上实时进度 —— agent 不用轮询', () => {
