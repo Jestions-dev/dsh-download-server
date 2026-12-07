@@ -316,26 +316,34 @@ test('崩塌：先猛吐一批，然后掉到基线的 3% —— 一个窗口就
 })
 
 test('慢性降级：掉到基线的四成、持续够久 → degraded（崩塌阈值抓不到这一档）', async () => {
+  // 这条用真实定时器，所以数字必须留足余量。
+  //
+  // 2026-12-07 它第一次在 Linux CI 上跑就红了：100ms 窗口 + 350ms 判定窗太紧，
+  // 在「232 个测试文件抢同一个 CPU」的环境里，第一段快速数据可能还没开始，
+  // 基线就已经被算成慢速，于是后面怎么都不算降级（跑满 33 秒才失败）。
+  //
+  // 现在：快段 1.2 MB/s 持续 1.2 秒，慢段 400 KB/s（约 33%），窗口 200ms，
+  // 判定窗 700ms。噪声要大到 5 倍以上才可能翻结果。
   const srv = await serve((req, res) => {
     res.writeHead(206, {
       'content-range': `bytes 0-4999999/5000000`,
       'content-length': '5000000',
     })
-    // 基线：每 20ms 8 KB ≈ 400 KB/s
+    // 基线：每 20ms 24 KB ≈ 1.2 MB/s
     const fast = setInterval(() => {
       if (res.writableEnded) return
-      res.write(Buffer.alloc(8192))
+      res.write(Buffer.alloc(24576))
     }, 20)
-    // 60ms 之后降到每 20ms 3 KB ≈ 150 KB/s —— 约 37% 基线，
+    // 1.2 秒之后降到每 20ms 8 KB ≈ 400 KB/s —— 约 33% 基线，
     // 高于崩塌阈值（20%）所以不会被 collapse 抓到，低于降级阈值（60%）。
     const slow = setTimeout(() => {
       clearInterval(fast)
       const trickle = setInterval(() => {
         if (res.writableEnded) return
-        res.write(Buffer.alloc(3072))
+        res.write(Buffer.alloc(8192))
       }, 20)
       res.on('close', () => clearInterval(trickle))
-    }, 60)
+    }, 1200)
     res.on('close', () => {
       clearInterval(fast)
       clearTimeout(slow)
@@ -351,7 +359,7 @@ test('慢性降级：掉到基线的四成、持续够久 → degraded（崩塌�
           end: 4999999,
           write: sink.write,
           // degradeMs 压短，不然这条要跑十分钟
-          limits: { idleTimeoutMs: 5000, windowMs: 100, warmupMs: 0, collapseRatio: 0.2, degradeRatio: 0.6, degradeMs: 350, tickMs: 20 },
+          limits: { idleTimeoutMs: 5000, windowMs: 200, warmupMs: 0, collapseRatio: 0.2, degradeRatio: 0.6, degradeMs: 700, tickMs: 20 },
         }),
       (error) => error.code === 'degraded' && /below 60%/.test(error.message),
     )
