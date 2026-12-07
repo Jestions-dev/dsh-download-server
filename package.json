@@ -6,9 +6,10 @@
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
+    "./engine": "./lib/engine/index.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./assets/core.jpg",
+    "./icon": "./assets/icon.png",
     "./package.json": "./package.json"
   },
   "files": [
