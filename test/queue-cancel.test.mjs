@@ -145,6 +145,30 @@ test('取消之后再 resume：bad-state，而不是拿着空账本假装能续'
   }
 })
 
+test('速度未知时不给 ETA，改给 idleSeconds —— 「卡住还是正常」看后者', async () => {
+  const engine = hangingEngine({ done: 4096, total: 16384, parts: [4096, 0] })
+  const queue = makeQueue(engine)
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-eta-'))
+  try {
+    await queue.recover()
+    const caller = { workspace: 'w', session: 's1' }
+    const job = await queue.enqueue(
+      { urls: ['https://example.test/f'], destPath: path.join(dir, 'f.bin') },
+      caller,
+    )
+    assert.ok(await waitFor(() => (queue.get(job.id)?.bytesDone ?? 0) > 0))
+
+    const view = queue.get(job.id)
+    // 只说了一次进度，速度还是 0 —— 这时候算出来的 ETA 是假的
+    assert.equal(view.etaSeconds, undefined, '速度未知就不该给 ETA')
+    assert.equal(typeof view.idleSeconds, 'number', '应当给出「多久没新字节」')
+    assert.ok(view.idleSeconds >= 0 && view.idleSeconds < 10)
+  } finally {
+    await queue.close()
+    await fs.rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('暂停保留 parts：partialRetained 是 true，而且段账本还在', async () => {
   const engine = hangingEngine({ done: 8192, total: 16384, parts: [8192, 0] })
   const queue = makeQueue(engine)
