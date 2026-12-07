@@ -1,6 +1,6 @@
 {
   "name": "dsh-dl-server",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "description": "DLS — DSH Download Server: a global, session-aware, persistent download queue for DeepSeek Harness.",
   "type": "module",
   "main": "lib/index.js",
