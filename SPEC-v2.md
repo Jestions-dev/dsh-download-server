@@ -148,6 +148,23 @@ curl_cffi                自带 3.92 MB libcurl-impersonate DLL，解决我们�
 拦截 shell 下载           v2.x 之后。nexus 的 219 个测试里原样复现了 ops-guard 的老 bug
 ```
 
+### 悬而未决：v5 / 多 harness（2026-12-07 记）
+
+**连「v5 做不做」都还没定。** 这里只记下结论，免得以后翻文档以为已经规划过。
+
+如果哪天要做，已知的两处阻力（不是路径问题）：
+
+```
+目录归属   记录现在在 ~/.dsh/storages/dsh_dl_jobs/ —— 别的 harness 写进这里是住别人家
+           中立的话该搬到插件自己的目录（如 %LOCALAPPDATA%\dsh-dl-server\）
+owner 语义 ownerWorkspace / ownerSession 是 DSH 的概念，别的 harness 未必有
+           真正要改的是「一个 job 属于谁」这件事在两边都有意义，而不是建个文件夹
+```
+
+现在唯一要守住的：**记录 schema 保持朴素**（字符串 / 数字 / 数组，别塞 DSH 的对象进去）。
+信封 `{version: 1, record: {...}}` 已经是中立的，到时候加个 `ownerKind` 就能平滑走。
+20 条记录的迁移成本 ≈ 0，所以现在不动是对的。
+
 ---
 
 ## 6. 现网缺陷（10 条，全部已处理）
