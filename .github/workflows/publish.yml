@@ -103,15 +103,22 @@ jobs:
       # 三个附件：版本化 tgz、常青别名、引擎单独一份。
       # 常青别名是给**链接**用的 —— `latest/download/` 只解析 latest，文件名照字面取，
       # 带版本号的话下次发版就 404，而且不会有人察觉。
+      #
+      # 文件名是确定的（`<name>-<version>.tgz`），所以不去解析 `npm pack --json`
+      # 的输出 —— npm 11 在 CI 上的形状和本地不一样，2026-12-07 就因此炸过一次。
       - name: Pack
         id: pack
         run: |
-          name=$(npm pack --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s)[0].filename))")
-          cp "$name" dsh-dl-server.tgz
-          node scripts/pack-engine.mjs --version "${{ steps.tag.outputs.version }}" --json > engine.json
-          engine=$(node -e "const fs=require('fs');const l=fs.readFileSync('engine.json','utf8').split('\n').filter(x=>x.startsWith('{')).pop();console.log(JSON.parse(l).tarball)")
-          ls -l "$name" dsh-dl-server.tgz "$engine"
-          echo "assets=$name dsh-dl-server.tgz $engine" >> "$GITHUB_OUTPUT"
+          version="${{ steps.tag.outputs.version }}"
+          npm pack --pack-destination . >/dev/null
+          main="dsh-dl-server-${version}.tgz"
+          test -f "$main" || { echo "::error::npm pack did not produce $main"; exit 1; }
+          cp "$main" dsh-dl-server.tgz
+          node scripts/pack-engine.mjs --version "$version" >/dev/null
+          engine="dist/dsh-dl-engine-${version}.tgz"
+          test -f "$engine" || { echo "::error::pack-engine did not produce $engine"; exit 1; }
+          ls -l "$main" dsh-dl-server.tgz "$engine"
+          echo "assets=$main dsh-dl-server.tgz $engine" >> "$GITHUB_OUTPUT"
 
       - name: Release
         env:
