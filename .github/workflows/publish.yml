@@ -1,0 +1,51 @@
+# 发布到 npm —— 由 GitHub Actions 做，不是本地
+#
+# 为什么必须在这儿发：`npm publish --provenance` 需要一个 OIDC 身份令牌，而那个令牌
+# 只有 GitHub 托管的 runner 能签出来。它换来的是一份签名证明（Sigstore），把
+# 「这个 tarball」和「这个 commit / 这个 workflow」钉在一起，任何人都能验：
+#
+#   npm audit signatures
+#
+# 认证走 **Trusted Publishing**（npm 的受信任发布者），不需要在仓库里存 npm token：
+#   npmjs.com → dsh-dl-server → Settings → Trusted publishing
+#   Publisher: GitHub Actions · Owner: Jestions-dev · Repository: dsh-download-server
+#   Workflow filename: publish.yml
+#
+# 触发方式：release 发布（`release: published`）或手动 dispatch。
+
+name: publish
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # provenance 的签名靠它
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Test
+        run: npm test
+
+      # --provenance 是这一整个 workflow 存在的理由。别去掉。
+      - name: Publish
+        run: npm publish --provenance --access public
+
+      # 发布物已经在 npm 上了；把地址打出来，省得回头找。
+      - name: Where
+        run: echo "https://www.npmjs.com/package/dsh-dl-server/v/$(node -p "require('./package.json').version")"

@@ -96,7 +96,34 @@ node scripts/release.mjs 0.6.0 --notes notes/0.6.0.md             # 真发
 ```
 
 它按顺序做七件事：跑测试 → 改号（`package.json` 与两份 README 里的安装行）→ 提交 →
-打 tag `v0.6.0` → 推 main 与 tag → 发 npm 并等 registry 认账 → 建 Release 并挂两个 tgz。
+打 tag `v0.6.0` → 推 main 与 tag → **建 Release** → 等 GitHub Actions 把包发到 npm →
+挂三个附件（版本化 tgz、常青别名、引擎包）。
+
+**注意顺序变了**：0.9.1 之前是「先本地发 npm，再建 Release」。现在发布由 CI 做，
+而 CI 的触发条件是 `release: published`，所以**Release 必须先建**。
+
+### 包由 CI 发布，带签名证明
+
+`.github/workflows/publish.yml` 在 release 发布时跑 `npm publish --provenance`。这个旗标
+需要一个 OIDC 令牌，只有 GitHub 托管的 runner 签得出来 —— 换来的是一份 Sigstore 签名，
+把「这个 tarball」和「这个 commit / 这个 workflow」钉在一起，用户能自己验：
+
+```sh
+npm audit signatures
+```
+
+认证走 **Trusted Publishing**，仓库里**不存 npm token**。一次性设置（网页上点）：
+
+```
+npmjs.com → dsh-dl-server → Settings → Trusted publishing
+  Publisher           GitHub Actions
+  Owner               Jestions-dev
+  Repository          dsh-download-server
+  Workflow filename   publish.yml
+```
+
+CI 挂了的时候有逃生舱：`node scripts/release.mjs <版本> --notes … --local-publish`
+本地发一次，**没有 provenance**，签名那一栏会空着。只在紧急时用。
 
 会直接拒绝的情况：
 
