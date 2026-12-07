@@ -45,11 +45,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          registry-url: 'https://registry.npmjs.org'
+          # **不要**加 registry-url：它会在 .npmrc 里写 ${NODE_AUTH_TOKEN}，并在没有
+          # secret 时塞一个占位符 `XXXXX-XXXXX-XXXXX-XXXXX`。npm 见到 token 就不再走
+          # OIDC，结果是 404/401 而不是「用受信任发布者」。registry 默认就是 npmjs。
           cache: npm
 
       - name: Install
         run: npm ci --no-audit --no-fund
+
+      # Trusted Publishing 需要 npm >= 11.5；Node 22 自带的是 10.x。
+      - name: npm >= 11.5 for OIDC
+        run: |
+          npm install -g npm@latest
+          npm --version
 
       # ② tag 和 package.json 必须是同一个版本
       - name: Version
