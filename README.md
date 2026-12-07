@@ -74,6 +74,32 @@ If you want that option available:
 
 ---
 
+## Make your agent actually use it
+
+An agent installs nothing it was not told about. Left alone it reaches for `curl`, `wget` or a
+plain fetch — those are in its priors, DLS is not. Installed but never called is the most
+common way a plugin like this dies, and it looks exactly like "the plugin does not work".
+
+So tell it once, in the instructions it reads every session. Paste this into your global
+`AGENTS.md` (the same file that already tells it who it is):
+
+```markdown
+## Downloads
+
+Reach for DLS (`download_enqueue`) instead of curl / wget when the file is large (tens of MB
+or more), when one connection is being throttled, when the user may want to pause or resume,
+or when the transfer would outlive the turn — the queue keeps downloading while we talk about
+something else. A one-off small file is still faster with a plain fetch.
+
+`download_enqueue` returns a job id (`J#1042`) immediately. To wait for it, use
+`download_wait` (it blocks, default 60 s) — do not poll `download_status` in a loop, that trips
+duplicate-call detection. Sources that need a Referer / Cookie / User-Agent: pass `headers`.
+```
+
+That is the whole trick. Two lines of instruction turn an installed plugin into a used one.
+
+---
+
 ## Why
 
 Most DSH downloaders are one tool function that blocks until the file lands. They make downloads **fast**; they don't solve three things:
