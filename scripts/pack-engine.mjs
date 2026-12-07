@@ -33,6 +33,8 @@ const STAGE = path.join(os.tmpdir(), 'dsh-dl-engine-stage')
 /** 打好的 tgz 复制到这里，方便找；`*.tgz` 已在 .gitignore 里。 */
 const ARTIFACTS = path.join(REPO, 'dist')
 const PKG_NAME = 'dsh-dl-engine'
+/** npm 在 Windows 上是 .cmd 而 POSIX 上没有后缀 —— 写死哪一个都会在另一边 ENOENT。 */
+const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm'
 
 const argv = process.argv.slice(2)
 const asJson = argv.includes('--json')
@@ -162,7 +164,7 @@ async function main() {
   //    要先装依赖：lib/http.js 用的是 undici 的 fetch（全局 fetch 不认代理 dispatcher），
   //    暂存目录里没有 node_modules 的话，引擎连 import 都过不去。
   console.log('  安装依赖用于自测…')
-  run('npm.cmd', ['install', '--omit=dev', '--no-audit', '--no-fund', '--registry', 'https://registry.npmjs.org/'], {
+  run(NPM, ['install', '--omit=dev', '--no-audit', '--no-fund', '--registry', 'https://registry.npmjs.org/'], {
     cwd: STAGE,
     quiet: true,
   })
@@ -177,7 +179,7 @@ async function main() {
   console.log(`  自测      ${summary}`)
 
   // 6) 打包
-  const out = run('npm.cmd', ['pack', '--json'], { cwd: STAGE })
+  const out = run(NPM, ['pack', '--json'], { cwd: STAGE })
   const [info] = JSON.parse(out)
   const staged = path.join(STAGE, info.filename)
   await fs.mkdir(ARTIFACTS, { recursive: true })
