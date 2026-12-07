@@ -16,13 +16,26 @@ test('etag normalisation ignores the weak marker and quoting', () => {
   assert.equal(normalizeEtag(undefined), '')
 })
 
-test('sameResource accepts only a length-plus-etag match', () => {
+test('sameResource 以长度为准；ETag 不同不再否决镜像', () => {
   const origin = { length: 100, etag: '"a"' }
-  assert.equal(sameResource(origin, { length: 100, etag: '"a"' }).ok, true)
-  assert.equal(sameResource(origin, { length: 100, etag: 'W/abc' }).ok, false, 'different etag')
-  assert.equal(sameResource(origin, { length: 100 }).ok, false, 'mirror hides its etag')
-  assert.equal(sameResource(origin, { length: 99, etag: '"a"' }).ok, false, 'length differs')
-  assert.equal(sameResource(origin, { length: -1 }).ok, false, 'mirror reports nothing')
+  assert.equal(sameResource(origin, { length: 100, etag: '"a"' }).ok, true, '完全一致')
+  assert.equal(sameResource(origin, { length: 100, etag: 'W/abc' }).ok, true, 'ETag 不同仍可用 —— 见下一条')
+  assert.equal(sameResource(origin, { length: 100 }).ok, true, '镜像不吐 ETag 也算过')
+  assert.equal(sameResource(origin, { length: 99, etag: '"a"' }).ok, false, '长度不同必须拒')
+  assert.equal(sameResource(origin, { length: -1 }).ok, false, '镜像什么都不报')
+})
+
+test('镜像 ETag 与源不同：放行，但把差异记进 reason', () => {
+  // ETag 是源站生成的，镜像重新应答会生成另一个（nginx 用 mtime+size、对象存储用
+  // 内容哈希）。跨主机比 ETag 必然经常不等 —— 2026-12-07 的 Linux 实测里，
+  // pythonhosted → tuna 就因为这一条被拒，回退到 0.57 MB/s 的源，
+  // 而镜像本身是 8.3 MB/s。
+  const verdict = sameResource({ length: 100, etag: '"a"' }, { length: 100, etag: '"b"' })
+  assert.equal(verdict.ok, true, '长度一致就该用，ETag 差异不足以否决')
+  assert.equal(verdict.reason, 'etag-differs', '差异要能被调用方看见')
+
+  // 镜像完全不报 ETag：也放行，没有理由因此变慢
+  assert.equal(sameResource({ length: 100, etag: '"a"' }, { length: 100 }).ok, true)
 })
 
 test('sameResource falls back to length when the origin has no etag', () => {
