@@ -7,17 +7,20 @@ A persistent download queue for DeepSeek Harness.
 
 > Downloads should not live inside a session.
 
-[![test](https://github.com/Jestions-dev/dsh-download-server/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Jestions-dev/dsh-download-server/actions/workflows/test.yml)
-[![dsh.so risk](https://cdn.dsh.so/badge/dsh-download-server.svg)](https://www.dsh.so/artifact/dsh-download-server/?ref=badge)
-[![dsh.so install · dsh 0.2.3-alpha.2](https://cdn.dsh.so/badge/install/dsh-download-server@0.2.3-alpha.2.svg)](https://www.dsh.so/artifact/dsh-download-server/?ref=badge-install)
-[![npm version](https://img.shields.io/npm/v/dsh-dl-server)](https://www.npmjs.com/package/dsh-dl-server)
-[![total downloads](https://img.shields.io/npm/dt/dsh-dl-server?label=total%20downloads)](https://www.npmjs.com/package/dsh-dl-server)
-[![GitHub stars](https://img.shields.io/github/stars/Jestions-dev/dsh-download-server)](https://github.com/Jestions-dev/dsh-download-server/stargazers)
-[![license](https://img.shields.io/npm/l/dsh-dl-server)](LICENSE)
-
-![dsh plugin](https://img.shields.io/badge/DSH-plugin-2B2B3D)
-![aria2 optional](https://img.shields.io/badge/aria2-optional-D97757)
-![powered by rice](https://img.shields.io/badge/rice-powered-EBCB8B?labelColor=2B2B3D)
+<p align="center">
+  <img src="https://img.shields.io/badge/rice-powered-EBCB8B?labelColor=2B2B3D" alt="powered by rice" />
+  <img src="https://img.shields.io/badge/engine-own%20segmented-2B2B3D" alt="engine: our own segmented downloader" />
+  <img src="https://img.shields.io/badge/DSH-plugin-2B2B3D" alt="DSH plugin" />
+  <img src="https://img.shields.io/badge/aria2-optional-D97757" alt="aria2 optional" />
+  <br />
+  <a href="https://github.com/Jestions-dev/dsh-download-server/actions/workflows/test.yml"><img src="https://github.com/Jestions-dev/dsh-download-server/actions/workflows/test.yml/badge.svg?branch=main" alt="test" /></a>
+  <a href="https://www.dsh.so/artifact/dsh-download-server/?ref=badge"><img src="https://cdn.dsh.so/badge/dsh-download-server.svg" alt="dsh.so risk" /></a>
+  <a href="https://www.dsh.so/artifact/dsh-download-server/?ref=badge-install"><img src="https://cdn.dsh.so/badge/install/dsh-download-server@0.2.3-alpha.2.svg" alt="dsh.so install verified" /></a>
+  <a href="https://www.npmjs.com/package/dsh-dl-server"><img src="https://img.shields.io/npm/v/dsh-dl-server" alt="npm version" /></a>
+  <a href="https://www.npmjs.com/package/dsh-dl-server"><img src="https://img.shields.io/npm/dt/dsh-dl-server?label=total%20downloads" alt="total downloads" /></a>
+  <a href="https://github.com/Jestions-dev/dsh-download-server/stargazers"><img src="https://img.shields.io/github/stars/Jestions-dev/dsh-download-server" alt="GitHub stars" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/npm/l/dsh-dl-server" alt="license" /></a>
+</p>
 
 <img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.en.jpg" alt="DLS preview — a persistent download queue for DeepSeek Harness" />
 
