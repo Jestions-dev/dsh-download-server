@@ -14,6 +14,22 @@ import test from 'node:test'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 
+// README 里的安装命令带着版本号（要锁版本，理由写在 README 的 Pin the version 里）。
+// 发版脚本用「把旧版本号字符串全替换成新的」来维护它 —— 一次手改就可能让它永久漂移，
+// 而且 GitHub 上没人会看出来。所以这里锁住：README 里出现的每个版本号都必须等于
+// package.json 里的。
+test('README 的安装版本号与 package.json 一致', async () => {
+  const pkg = JSON.parse(await fs.readFile(path.join(ROOT, 'package.json'), 'utf8'))
+  for (const file of ['README.md', 'README.zh.md']) {
+    const text = await fs.readFile(path.join(ROOT, file), 'utf8')
+    const pins = [...text.matchAll(/dsh-dl-server@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)/g)].map((m) => m[1])
+    assert.ok(pins.length > 0, `${file} 里应当至少有安装命令（dsh-dl-server@x.y.z）`)
+    for (const pinned of pins) {
+      assert.equal(pinned, pkg.version, `${file} 写的是 @${pinned}，package.json 是 ${pkg.version}`)
+    }
+  }
+})
+
 /** 常见的乱码残骸：UTF-8 被当成 GBK/CP1252 读之后再写回来的产物。 */
 const MOJIBAKE = ['鈥', '閳', '锟', 'ï¿½', '\uFFFD']
 
