@@ -179,21 +179,24 @@ async function main() {
   console.log(`  自测      ${summary}`)
 
   // 6) 打包
-  const out = run(NPM, ['pack', '--json'], { cwd: STAGE })
-  const [info] = JSON.parse(out)
-  const staged = path.join(STAGE, info.filename)
+  //
+  // 文件名是确定的（`<name>-<version>.tgz`），所以不去解析 `npm pack --json`。
+  // npm 11 在 GitHub 的 runner 上把它输出成对象而不是数组，`const [info] = …`
+  // 会报 "object is not iterable" —— 2026-12-07 就是这么在 CI 里炸的。
+  run(NPM, ['pack'], { cwd: STAGE })
+  const staged = path.join(STAGE, `${PKG_NAME}-${version}.tgz`)
+  const stat = await fs.stat(staged)
   await fs.mkdir(ARTIFACTS, { recursive: true })
   // 文件名带上版本，落在 dist/（gitignored）
   const tarball = path.join(ARTIFACTS, `${PKG_NAME}-${version}.tgz`)
   await fs.copyFile(staged, tarball)
 
   if (asJson) {
-    console.log(JSON.stringify({ ok: true, tarball, version, size: info.size, files: info.entryCount }))
+    console.log(JSON.stringify({ ok: true, tarball, version, size: stat.size }))
     return
   }
   console.log(`\n  产物      ${tarball}`)
-  console.log(`  体积      ${(info.size / 1024).toFixed(1)} KB（解包 ${(info.unpackedSize / 1024).toFixed(1)} KB）`)
-  console.log(`  文件数    ${info.entryCount}`)
+  console.log(`  体积      ${(stat.size / 1024).toFixed(1)} KB`)
   console.log('\n  挂到 Release 上（发版脚本会自动做）；不要发 npm：')
   console.log(`  gh release upload v${version} ${tarball}`)
 }
