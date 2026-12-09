@@ -10,7 +10,7 @@ import { Queue, QueueError } from '../lib/queue.js'
 // --------------------------------------------------------- ② 同源判定
 
 test('etag normalisation ignores the weak marker and quoting', () => {
-  assert.equal(normalizeEtag('W/"ABC"'), 'abc')
+  assert.equal(normalizeEtag('W/"ABC"'), 'ABC')
   assert.equal(normalizeEtag('"abc"'), 'abc')
   assert.equal(normalizeEtag('abc'), 'abc')
   assert.equal(normalizeEtag(undefined), '')

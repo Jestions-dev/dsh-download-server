@@ -18,8 +18,10 @@ const scratch = () => fs.mkdtemp(path.join(os.tmpdir(), 'dls-gate-'))
 
 // ------------------------------------------------------------------ 归一化
 
-test('normalizeEtag 去掉弱校验前缀和引号，统一小写', () => {
-  assert.equal(normalizeEtag('W/"ABC123"'), 'abc123')
+test('normalizeEtag 只去弱校验前缀和引号，不动大小写', () => {
+  // ETag 是区分大小写的不透明标识（RFC 9110）。统一小写会让 "Ab" 和 "aB"
+  // 判成同一个版本 —— 等长换版时续传门会放行，把两版拼在一起。
+  assert.equal(normalizeEtag('W/"ABC123"'), 'ABC123')
   assert.equal(normalizeEtag('"abc123"'), 'abc123')
   assert.equal(normalizeEtag('abc123'), 'abc123')
   assert.equal(normalizeEtag(undefined), '')
@@ -41,7 +43,14 @@ test('sameSource：等长但 ETag 变了，也是换了', () => {
 })
 
 test('sameSource：等长且 ETag 相同 → 同一个', () => {
-  assert.equal(sameSource({ total: 100, etag: '"a"' }, { total: 100, etag: 'W/"A"' }).same, true)
+  assert.equal(sameSource({ total: 100, etag: '"a"' }, { total: 100, etag: 'W/"a"' }).same, true)
+})
+
+test('sameSource：ETag 只有大小写不同 → 不是同一个（ETag 区分大小写）', () => {
+  // 这两条以前会被判成同一个版本，续传就会把 "Ab" 的尾巴接在 "aB" 的头上。
+  const verdict = sameSource({ total: 100, etag: '"Ab"' }, { total: 100, etag: '"aB"' })
+  assert.equal(verdict.same, false)
+  assert.match(verdict.reason, /etag/)
 })
 
 test('sameSource：只有 Last-Modified 能比的时候也认', () => {

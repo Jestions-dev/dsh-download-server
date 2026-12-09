@@ -467,8 +467,93 @@ test('调用方 abort 时立刻退出，不把 abort 当成 stall', async () => 
   }
 })
 
+test('服务器收下请求却不回响应头 → 超时报 stall，不永久干等', async () => {
+  // 连接建立、请求发出，但服务器一个响应头都不给。
+  // ticker 还没启动，读超时管不到这里 —— 走 headerTimeoutMs（2026-12-09 审查发现）。
+  const srv = await serve(() => {
+    /* 故意什么都不做 */
+  })
+  const sink = collector()
+  const started = Date.now()
+  try {
+    await assert.rejects(
+      () =>
+        fetchSegment({
+          url: srv.url,
+          start: 0,
+          end: 99,
+          write: sink.write,
+          limits: { ...FAST, headerTimeoutMs: 150 },
+        }),
+      (error) => error.code === 'stall' && /no response headers/.test(error.message),
+    )
+    assert.ok(Date.now() - started < 3000, '应当在 headerTimeoutMs 附近放弃，而不是等几十秒')
+  } finally {
+    srv.server.closeAllConnections?.()
+    await srv.close()
+  }
+})
+
 test('参数非法时立刻拒绝，不发请求', async () => {
   await assert.rejects(() => fetchSegment({ url: 'http://127.0.0.1:1/x', start: -1, end: 10, write: async () => {} }), RangeError)
   await assert.rejects(() => fetchSegment({ url: 'http://127.0.0.1:1/x', start: 10, end: 5, write: async () => {} }), RangeError)
   await assert.rejects(() => fetchSegment({ url: 'http://127.0.0.1:1/x', start: 0, end: 5 }), TypeError)
+})
+
+// ---- 2026-12-09 审查发现的两个缺陷 ----------------------------------------
+
+test('落盘慢于空闲阈值时不该判 stall：卡的是磁盘，不是网络', async () => {
+  // 服务器每 40ms 给一块，一共 5 块；写入每次都睡 240ms（比 idleTimeoutMs 长）。
+  // 修复前 ticker 会把"等磁盘"算成"没数据"，第一块就 aborted。
+  const srv = await serve(async (req, res) => {
+    const chunk = Buffer.alloc(1024, 0x42)
+    const total = chunk.length * 5
+    res.writeHead(206, {
+      'content-range': `bytes 0-${total - 1}/${total}`,
+      'content-length': String(total),
+    })
+    for (let i = 0; i < 5; i += 1) {
+      res.write(chunk)
+      await new Promise((r) => setTimeout(r, 40))
+    }
+    res.end()
+  })
+  const sink = collector()
+  try {
+    const result = await fetchSegment({
+      url: srv.url,
+      start: 0,
+      end: 1024 * 5 - 1,
+      write: async (chunk) => {
+        await new Promise((r) => setTimeout(r, 240))
+        await sink.write(chunk)
+      },
+      limits: { ...FAST, idleTimeoutMs: 120 },
+    })
+    assert.equal(result.bytes, 1024 * 5, '五块都要落盘，不能被当成 stall 中断')
+    assert.equal(sink.bytes, 1024 * 5)
+  } finally {
+    srv.server.closeAllConnections?.()
+    await srv.close()
+  }
+})
+
+test('服务器把范围切得更短时，只收它声明的那些字节', async () => {
+  // 请求 0-99，服务器只声明 0-9 却塞了 100 字节 —— 多出的 90 字节不对应任何偏移。
+  const srv = await serve((req, res) => {
+    res.writeHead(206, { 'content-range': 'bytes 0-9/1000', 'content-length': '100' })
+    res.end(Buffer.alloc(100, 0x44))
+  })
+  const sink = collector()
+  try {
+    // 声明的区间只有 10 字节，正文多给 → 按 cap=10 截断，超出部分触发 range-mismatch
+    await assert.rejects(
+      () => fetchSegment({ url: srv.url, start: 0, end: 99, write: sink.write, limits: FAST }),
+      /range-mismatch|more than the requested range/,
+    )
+    assert.equal(sink.bytes, 10, '只该写入声明的那 10 字节')
+  } finally {
+    srv.server.closeAllConnections?.()
+    await srv.close()
+  }
 })

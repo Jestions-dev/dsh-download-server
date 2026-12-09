@@ -1,0 +1,120 @@
+// 单流模式的截断防护（2026-12-09 审查发现）。
+//
+// 走单流的前提是「探测拿不到总长」。那种情况下如果第一次 GET 只返回一段
+// （`206 bytes 0-99/1000`），旧代码会直接改名交付一个 100 字节的「完整文件」——
+// 静默截断，踩的是这个项目第一条红线。
+//
+// 现在的规矩：一旦响应里出现总长，就按 Range 补齐；补不齐就报错，绝不改名。
+
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { Engine } from '../lib/engine/index.js'
+
+const SIZE = 1000
+const BODY = Buffer.alloc(SIZE, 0x5a)
+const FIRST = 100 // 第一次只给 100 字节
+
+/** HEAD 永远 405（逼出单流），GET 先给一小段，再按 Range 给剩下的。 */
+async function partialServer() {
+  const server = http.createServer((req, res) => {
+    if (req.method === 'HEAD') {
+      res.writeHead(405)
+      res.end()
+      return
+    }
+    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '')
+    // 探测会先 HEAD、再试 `bytes=0-0`。两个都拒掉，total 才会是 -1，
+    // 引擎才真的走单流（否则它会分段，测的就不是这条路径了）。
+    // 注意单流自己的 Range 是 `bytes=0-<很大>`，不能一起拒。
+    if (range && range[1] === '0' && range[2] === '0') {
+      res.writeHead(405)
+      res.end()
+      return
+    }
+    const start = range ? Number(range[1]) : 0
+    if (start === 0) {
+      // 第一次只给前 FIRST 个字节，但声明整长
+      res.writeHead(206, {
+        'content-range': `bytes 0-${FIRST - 1}/${SIZE}`,
+        'content-length': String(FIRST),
+      })
+      res.end(BODY.subarray(0, FIRST))
+      return
+    }
+    const slice = BODY.subarray(start)
+    res.writeHead(206, {
+      'content-range': `bytes ${start}-${SIZE - 1}/${SIZE}`,
+      'content-length': String(slice.length),
+    })
+    res.end(slice)
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  return {
+    url: `http://127.0.0.1:${server.address().port}/f.bin`,
+    close: async () => {
+      server.closeAllConnections?.()
+      await new Promise((r) => server.close(r))
+    },
+  }
+}
+
+test('单流第一次只拿到一段时，按 Range 补齐整份文件', async () => {
+  const srv = await partialServer()
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-short-'))
+  const dest = path.join(dir, 'f.bin')
+  try {
+    const engine = new Engine({ root: dir, concurrency: 2, log: () => {} })
+    const result = await engine.run({ jobKey: 'k', urls: [srv.url], destPath: dest, segmentCount: 2 })
+
+    const written = await fs.readFile(dest)
+    assert.equal(written.length, SIZE, '最终文件必须是完整长度')
+    assert.equal(result.bytes, SIZE)
+    // 内容也要对：前 100 由第一轮写，剩下由 Range 补
+    assert.ok(written.equals(BODY), '补出来的内容必须和原件一致')
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true })
+    await srv.close()
+  }
+})
+
+test('服务器一直不给余下的字节时报错，不交付截断文件', async () => {
+  const server = http.createServer((req, res) => {
+    if (req.method === 'HEAD') {
+      res.writeHead(405)
+      res.end()
+      return
+    }
+    if (req.headers.range) {
+      // 要余量时直接掐断，什么都不给
+      res.destroy()
+      return
+    }
+    res.writeHead(206, {
+      'content-range': `bytes 0-${FIRST - 1}/${SIZE}`,
+      'content-length': String(FIRST),
+    })
+    res.end(BODY.subarray(0, FIRST))
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const url = `http://127.0.0.1:${server.address().port}/f.bin`
+
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-short2-'))
+  const dest = path.join(dir, 'f.bin')
+  try {
+    const engine = new Engine({ root: dir, concurrency: 2, log: () => {} })
+    await assert.rejects(
+      () => engine.run({ jobKey: 'k', urls: [url], destPath: dest, segmentCount: 2 }),
+      (error) => /short-stream|stream failed/i.test(String(error.message)) || error.code === 'stream-failed',
+    )
+    // 目标文件不该出现（.part 会被清掉）
+    await assert.rejects(() => fs.readFile(dest), /ENOENT/)
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true })
+    server.closeAllConnections?.()
+    await new Promise((r) => server.close(r))
+  }
+})

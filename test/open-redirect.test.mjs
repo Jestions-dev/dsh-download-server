@@ -98,3 +98,49 @@ test('HEAD 也跟跳转（探测和下载必须看到同一个文件）', async 
     await new Promise((r) => server.close(r))
   }
 })
+
+// 2026-12-09 审查发现：以前一拿到响应头就摘掉 abort 监听，
+// 结果「服务器保持连接但不再吐字节」时，上层 abort 打不到 socket 上，
+// for await 永远等下去。这条测试锁住修复。
+test('拿到响应头之后 abort 仍然有效：中断读取而不是挂死', async () => {
+  let sentHeaders = false
+  const server = http.createServer((req, res) => {
+    // 回响应头，然后一个字节都不发，也不关连接
+    res.writeHead(200, { 'content-length': '4096' })
+    res.write(Buffer.alloc(16))
+    sentHeaders = true
+    // 故意什么都不做，让连接挂着
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const base = `http://127.0.0.1:${server.address().port}`
+
+  const controller = new AbortController()
+  try {
+    const response = await openViaNode({ url: `${base}/stall`, signal: controller.signal })
+    assert.ok(sentHeaders, '应当已经拿到响应头')
+
+    const reader = (async () => {
+      let received = 0
+      try {
+        for await (const chunk of response.body) received += chunk.length
+      } catch (error) {
+        return { error, received }
+      }
+      return { error: null, received }
+    })()
+
+    // 读端已经卡在等下一块上，这时候 abort 必须能把它结束掉
+    setTimeout(() => controller.abort(), 50)
+    const outcome = await Promise.race([
+      reader,
+      new Promise((resolve) => setTimeout(() => resolve({ error: new Error('挂死：abort 之后 2 秒仍在等') }), 2000)),
+    ])
+
+    assert.ok(outcome.error, 'abort 之后读取必须抛错，而不是继续等')
+    assert.notEqual(outcome.error.message, '挂死：abort 之后 2 秒仍在等')
+    response.close()
+  } finally {
+    server.closeAllConnections?.()
+    await new Promise((r) => server.close(r))
+  }
+})
