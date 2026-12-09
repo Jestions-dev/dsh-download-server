@@ -284,6 +284,21 @@ The last two rows are the point: **on a per-connection-throttled host, segmentat
   slower than its line would suggest. That is the host's rule, not a bug.
 - **A file replaced on the server mid-download is detected**, so you get a restart instead of a
   file that is the right length and the wrong content.
+- **"Completed" has two meanings, and they are not the same.** Pass a trusted `sha256` and the
+  engine verifies the finished file *before* publishing it — a mismatch leaves nothing at the
+  destination. Omit it and the engine only promises that the bytes were transferred; a source that
+  swaps its file for an equal-length version mid-run can still produce the right size with mixed
+  content. `download_status` reports which one you got as `contentVerified`.
+
+  ```
+  contentVerified: true    digest supplied and matched — this is that file
+  contentVerified: false   transport finished — nothing proved about the content
+  ```
+
+  So: **for sources that can change under you, supply the digest.** That is a contract, not a
+  suggestion. Conditional ranges (`If-Range`) and per-response validator checks were considered and
+  deliberately not added — an ETag says "this HTTP resource changed", which cannot prove two mirrors
+  are serving the same bytes, and mirrors are most of this engine's traffic.
 - **Compression is refused on purpose.** Every request asks for `accept-encoding: identity`. A
   server that compresses reports byte ranges over the *compressed* stream, so splicing those ranges
   yields a file with the right length and the wrong content.

@@ -6,6 +6,7 @@
 // 现在的规矩：先写暂存 → 校验 → 才发布。摘要不符时 destPath 必须不存在。
 
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import http from 'node:http'
 import os from 'node:os'
@@ -16,6 +17,45 @@ import { Engine } from '../lib/engine/index.js'
 const SIZE = 2048
 const BODY = Buffer.alloc(SIZE, 0x21)
 const WRONG = 'a'.repeat(64)
+const RIGHT = createHash('sha256').update(BODY).digest('hex')
+
+test('有摘要且校验通过 → verified: true；没有摘要 → verified: false', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-gate0-'))
+  try {
+    const makeEngine = () =>
+      new Engine({
+        root: dir,
+        concurrency: 1,
+        log: () => {},
+        fetchImpl: async ({ start, end, write }) => {
+          const slice = BODY.subarray(start, end + 1)
+          await write(slice)
+          return { bytes: slice.length, total: SIZE, status: 206 }
+        },
+      })
+
+    const verified = await makeEngine().run({
+      jobKey: 'ok',
+      urls: ['http://example.invalid/f.bin'],
+      destPath: path.join(dir, 'a.bin'),
+      totalBytes: SIZE,
+      segmentCount: 1,
+      expectSha256: RIGHT,
+    })
+    assert.equal(verified.verified, true, '有可信摘要并校验通过，必须标记为 verified')
+
+    const unverified = await makeEngine().run({
+      jobKey: 'no-sha',
+      urls: ['http://example.invalid/f.bin'],
+      destPath: path.join(dir, 'b.bin'),
+      totalBytes: SIZE,
+      segmentCount: 1,
+    })
+    assert.equal(unverified.verified, false, '没有摘要就只能算「传输完成」，不能冒充已验证')
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true })
+  }
+})
 
 test('分段路径：摘要不符时最终路径不出现文件', async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-gate1-'))
