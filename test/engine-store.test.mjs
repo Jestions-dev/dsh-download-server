@@ -187,15 +187,20 @@ test('merge 按段序拼成成品，最终路径在成功前不存在', async ()
     }
 
     assert.equal(await exists(out), false, '拼接完成前不能有成品')
-    const total = await store.merge(out, set.plan)
+    // 新契约：merge 只写暂存，发布由调用方在（可能的）校验之后做。
+    // 这样「摘要不符的字节」永远不会出现在最终路径上（2026-12-09）。
+    const { total, staged } = await store.merge(out, set.plan)
     assert.equal(total, 600)
+    assert.equal(await exists(out), false, 'merge 之后、publish 之前仍然不能有成品')
+    assert.equal(await exists(staged), true, '暂存文件应当存在')
+    await store.publish(staged, out)
 
     const data = await fs.readFile(out)
     assert.equal(data.length, 600)
     assert.equal(data[0], 0x30, '第一段在最前')
     assert.equal(data[399], 0x31, '第二段在中间')
     assert.equal(data[599], 0x32, '第三段在最后')
-    assert.equal(await exists(`${out}.merging`), false, '临时文件必须已经 rename')
+    assert.equal(await exists(`${out}.merging`), false, '发布之后暂存文件必须消失')
   } finally {
     await fs.rm(dir, { recursive: true, force: true })
   }
