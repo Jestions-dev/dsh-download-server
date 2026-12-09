@@ -218,25 +218,53 @@ also writes `.part` and renames.
 ## Tests
 
 ```
-test/engine-segments.test.mjs     18 cases  splitting, progress, restore, junk detection
-test/engine-store.test.mjs        16 cases  atomic writes, offset checks, refusing a partial merge
-test/engine-fetcher.test.mjs      18 cases  six broken servers + both detectors (including collapse and degrade)
-test/engine-quota.test.mjs        17 cases  quota rules + end-to-end downshift + explicit request raising the limit
-test/engine-coordinator.test.mjs  12 cases  end to end, retry, resume, replaced file, single stream
-test/engine-reconnect.test.mjs     2 cases  reconnect after collapse, reconnect ceiling
-test/engine-encoding.test.mjs      3 cases  compression is incompatible with Range
-test/engine-gate.test.mjs         11 cases  validator normalisation, judgement, same-length replacement (needs the plugin queue)
-test/engine-sources.test.mjs       4 cases  attribution counters and persistence (needs the plugin queue)
+test/engine-segments.test.mjs         18 cases  splitting, progress, restore, junk detection
+test/engine-store.test.mjs            16 cases  atomic writes, offset checks, stage-then-publish
+test/engine-fetcher.test.mjs          21 cases  seven broken servers + both detectors (collapse, degrade)
+                                               + the missing response-header deadline
+test/engine-quota.test.mjs            17 cases  quota rules + end-to-end downshift + explicit request raising the limit
+test/engine-coordinator.test.mjs      12 cases  end to end, retry, resume, replaced file, single stream
+test/engine-reconnect.test.mjs         2 cases  reconnect after collapse, reconnect ceiling
+test/engine-encoding.test.mjs          3 cases  compression is incompatible with Range
+test/engine-gate.test.mjs             12 cases  validator normalisation, judgement, case-sensitive ETags
+test/engine-sources.test.mjs           4 cases  attribution counters and persistence
+test/engine-short-stream.test.mjs      2 cases  a legitimately short 206 continues with the remainder;
+                                               an unfillable one is refused instead of renamed into place
+test/engine-segment-completion.test.mjs 2 cases  completion judged by persisted length; no reconnect
+                                               after a segment is already full
+test/engine-range-unsupported.test.mjs 1 case   a source that never honours Range downgrades to one stream
+test/engine-delivery-gate.test.mjs     3 cases  verified/unverified flags; a wrong digest publishes nothing,
+                                               on the segmented and the single-stream paths alike
 ```
 
-The first seven belong to the engine itself and ship as `dsh-dl-engine`; the last two test the
-integration with the plugin queue and stay in this repository.
+The engine's own files ship as `dsh-dl-engine`; the ones that also need the plugin queue stay in
+this repository.
 
 Run: `node --test test/engine-*.test.mjs`
 
 ## Not done
 
 ```
-env proxy                                  v2.1
+torrents                                   v2.x — not started
+human-facing UI                            v3
 failure reasons in one place               currently spread between lastError and segment-error events
+per-response validator checks              deliberately not done; see the content contract in the main README
 ```
+
+## Where the state machine gets exercised
+
+Unit fakes prove a rule; they do not prove the engine under a server that misbehaves in a way the
+test author did not imagine. `_probe/fault-server.mjs` serves the same bytes under ten different
+failure modes — `ignore-range`, `short-range`, `truncate`, `stall`, `flip-etag`, `flip-content`,
+`compress-gzip`, `429-retry-after`, `loop-redirect` — and logs every request, so a run can be read
+back as a transcript:
+
+```sh
+node _probe/fault-server.mjs --mode flip-content --flip-every 1 --slow 120 --size 4194304
+```
+
+`flip-content` is the interesting one: it replaces the payload with an equal-length version every
+second, so with `--slow` the swap lands mid-transfer. Supplied with the digest of the first version,
+the engine must refuse to publish anything; without a digest it completes and reports
+`contentVerified: false`.
+

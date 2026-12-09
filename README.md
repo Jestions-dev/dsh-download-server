@@ -27,9 +27,9 @@ A persistent download queue for DeepSeek Harness.
 
 ---
 
-> **v2 is in progress — see [New in 0.5.x](#new-in-05x).**
+> **v2 is in progress — see [New in 0.5.x](#new-in-05x) and [New in 0.6 – 0.9](#new-in-06--09).**
 > The transport layer was replaced by DLS's own segmented engine; aria2 is now an optional,
-> lazily started fallback. Still missing from v2: proxy resilience and torrents.
+> lazily started fallback. Still missing from v2: torrents and a human-facing UI.
 >
 > The frozen scope is in [SPEC-v2.md](SPEC-v2.md); the engine's invariants and error
 > handling are in [lib/engine/README.md](lib/engine/README.md).
@@ -222,10 +222,26 @@ download_enqueue  urls=[...]  dest=...  connections=16
 `download_status` gained `segments`, `sources`, `failures`, `lastFailure` and a `quota` block
 showing each host's current budget and any cooldown in progress.
 
-> **v2 is not finished.** Still on the list: proxy resilience (a throttling proxy that keeps the
-> connection open while delivering almost nothing) and torrents. The frozen scope is
-> [SPEC-v2.md](SPEC-v2.md); the engine's own invariants are in
-> [lib/engine/README.md](lib/engine/README.md).
+> **v2 is not finished.** Still on the list: torrents and a human-facing UI. Proxy resilience
+> (a throttling proxy that keeps the connection open while delivering almost nothing) is done — that
+> is what the collapse detector is for. The frozen scope is [SPEC-v2.md](SPEC-v2.md); the engine's
+> own invariants are in [lib/engine/README.md](lib/engine/README.md).
+
+## New in 0.6 – 0.9
+
+| | |
+| --- | --- |
+| **Per-job proxy** | `download_enqueue … proxy: "http://127.0.0.1:7890"` routes one job without touching the config; `"off"` forces a direct connection for domestic mirrors where a proxy is a detour. Probes and transfers take the same route. |
+| **Proxy resilience** | A throttling proxy that holds the connection open while delivering almost nothing is the case neither stall detector was built for. It is now caught as a collapse and reconnects, up to fifty times, without spending a failure. |
+| **Mirror ETag no longer vetoes** | Institution mirrors re-sign the same bytes, so their ETag differs from the origin's. Length equality is the gate; the ETag difference is recorded, not fatal. `sha256` remains the only proof. |
+| **Failed jobs leave no `.part`** | A transfer that fails outright used to leave a 0-byte `.part` behind in a directory the user would later open. It is removed. |
+| **Completion records what it used** | `bytesTotal` and `sources` are written on the success path, not only at the 30-second checkpoint — a job that finishes in twelve seconds previously reported neither. |
+| **SHA-256 became a delivery gate** | The digest used to be checked after `store.merge()` had already renamed the file into place, and the single-stream path returned before checking at all. Every path now stages, verifies, then publishes: a mismatch leaves nothing at the destination. |
+| **`contentVerified`** | `download_status` distinguishes "the bytes arrived" from "this is provably that file". Pass a trusted digest for sources that can change; see *Behaviour worth knowing*. |
+| **Servers that ignore Range** | Two consecutive `range-ignored` responses downgrade the whole job to one stream instead of burning the retry budget on a source that was never going to segment. |
+| **Compression is a source property** | A host that ignores `accept-encoding: identity` is switched away from immediately; `content-encoding` is reported only when every candidate compresses. |
+| **Mixed-source digest failures isolate** | When several mirrors contributed bytes and the digest is wrong, banning "the last one used" is a guess. The job now retries one source at a time, so each attempt produces evidence. |
+| **A fault-injection server** | `_probe/fault-server.mjs` reproduces ten misbehaviours on demand — `ignore-range`, `short-range`, `truncate`, `stall`, `flip-content` (equal-length replacement mid-transfer) and more. state machines are tested against it, not only against fakes written for one test. |
 
 ## Example
 
