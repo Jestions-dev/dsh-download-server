@@ -281,6 +281,13 @@ why the default is 8 and not 16.
 The last two rows are the point: **on a per-connection-throttled host, segmentation beats bandwidth.**
 
 > The v2 engine numbers above are from 2026-12-06, the same line and the same file as the v1 rows.
+
+![download_status after a verified 758 MB download](assets/dls-status.png)
+
+The line above is what `download_status` looks like when a job finishes: eight segments, one source,
+and `contentVerified: true` because a trusted digest was supplied and matched. Measured 2026-12-09 on
+a campus network — a slower line than the table above, which is exactly why the same mirror yields
+59.6 MB/s here instead of 72.97.
 > Note what is *not* here any more: the engine used to be six times slower than `curl` over TLS
 > because the data path went through `undici`; 0.9.9 fixed that. If you are on an older version,
 > that is the reason.
