@@ -23,12 +23,14 @@ function harness() {
     inject(_services, callback) {
       callback({ tools: { register: (definition) => tools.set(definition.name, definition) } })
     },
+    // 真实的宿主一定挂了这个服务；没有它 DLS 会拒绝入队（拿不到写盘授权）。
+    sandboxPolicy: { resolve: () => ({ mode: 'danger-full-access', workspaceRoot: '/tmp' }) },
   }
   registerTools({ ctx, queue, config: {} })
   return { tools, queued, enqueue: tools.get('download_enqueue') }
 }
 
-const exec = { agent: { sessionId: 's1', workspaceId: 'w1' } }
+const exec = { agent: { sessionId: 's1', workspaceId: 'w1', session: { id: 's1', header: { cwd: '/tmp' } } } }
 
 test('一次调用入队多个文件，每个一条记录', async () => {
   const { enqueue, queued } = harness()
@@ -117,7 +119,10 @@ test('部分入队失败时，成功的仍然报告，失败的列出来', async
       return { id: `J#${seq++}`, dest: spec.destPath, state: 'queued' }
     },
   }
-  const ctx = { inject: (_s, cb) => cb({ tools: { register: (d) => tools.set(d.name, d) } }) }
+  const ctx = {
+    inject: (_s, cb) => cb({ tools: { register: (d) => tools.set(d.name, d) } }),
+    sandboxPolicy: { resolve: () => ({ mode: 'danger-full-access', workspaceRoot: '/tmp' }) },
+  }
   registerTools({ ctx, queue, config: {} })
 
   const result = await tools.get('download_enqueue').execute(
