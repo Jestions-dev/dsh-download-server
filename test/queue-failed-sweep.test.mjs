@@ -35,7 +35,25 @@ test('同一个 dest 重下时，清掉自己那条失败记录', async () => {
 
     const second = await queue.enqueue({ urls: ['https://b.invalid/x'], destPath: dest }, caller)
     assert.notEqual(second.id, first.id, '应当是新任务')
-    assert.equal(queue.get(first.id), undefined, '旧的失败记录应当被清掉')
+
+    // 旧记录**还在**，只是被标记取代：删掉等于抹了「这个地址失败过」的证据，
+    // 别的会话就查不到了（2026-12-10 用户指出）。
+    const previous = queue.get(first.id)
+    assert.ok(previous, '旧记录必须保留')
+    assert.equal(previous.supersededBy, second.id, '旧记录应当指向取代它的新任务')
+    assert.equal(previous.state, 'failed')
+
+    // 默认列表里折叠掉，不显式要就不出现
+    assert.equal(
+      queue.list().some((job) => job.id === first.id),
+      false,
+      '默认列表应当折叠被取代的记录',
+    )
+    assert.equal(
+      queue.list({ includeSuperseded: true }).some((job) => job.id === first.id),
+      true,
+      '显式要的时候必须能看见',
+    )
   } finally {
     await queue.close()
     await fs.rm(dir, { recursive: true, force: true })
