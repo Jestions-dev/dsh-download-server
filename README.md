@@ -44,12 +44,12 @@ A persistent download queue for DeepSeek Harness.
 Settings → Plugins → Install a third-party plugin → Add plugin
 ```
 
-Type **`dsh-dl-server@0.9.12`**, confirm, then **restart DSH once**.
+Type **`dsh-dl-server@0.9.13`**, confirm, then **restart DSH once**.
 
 ### From the command line
 
 ```sh
-dsh plugin add dsh-dl-server@0.9.12
+dsh plugin add dsh-dl-server@0.9.13
 ```
 
 > **Pin the version.** `0.1.0` declared `@deepseek-ai/dsh-storage-domain` as a regular dependency, so pnpm installed a second copy inside the plugin; the injected service then no longer matched the host and the plugin never mounted (every service stayed `pending`). `0.1.1` moves it to `peerDependencies`.
@@ -87,7 +87,7 @@ plain fetch — those are in its priors, DLS is not. Measured on 2026-12-07: a D
 took **14 minutes 41 seconds (3.75 MB/s)**, and never asked what else was available. The same
 machine, same mirror, through the queue: **47.9 seconds (68.9 MB/s)**.
 
-So since 0.9.12 the plugin announces itself: one short line in the system prompt, re-assembled
+So since 0.9.13 the plugin announces itself: one short line in the system prompt, re-assembled
 every request, plus the live state of whatever is downloading. Nothing to configure, nothing to
 paste. Turn it off with `announce: false` if you would rather keep the prompt clean.
 
@@ -289,7 +289,7 @@ and `contentVerified: true` because a trusted digest was supplied and matched. M
 a campus network — a slower line than the table above, which is exactly why the same mirror yields
 59.6 MB/s here instead of 72.97.
 > Note what is *not* here any more: the engine used to be six times slower than `curl` over TLS
-> because the data path went through `undici`; 0.9.12 fixed that. If you are on an older version,
+> because the data path went through `undici`; 0.9.13 fixed that. If you are on an older version,
 > that is the reason.
 
 ---
@@ -371,8 +371,8 @@ The roadmap names product stages (`v1`, `v1.1`, `v1.2`, `v1.3`, `v2`); npm versi
 | `0.3.x` | v1.2 | queue de-duplication / mirror self-verification | released |
 | `0.4.x` | v1.3 | custom request headers (`Referer` / `Cookie` / `User-Agent`) on every attempt, validated at enqueue, redacted in output | released |
 | `0.4.1` | patch | missing aria2 is now a loud, actionable warning instead of a silent speed cliff; `download_status` reports the channel | released |
-| `0.5.x` | v2 part 1 | own segmented engine takes over transfers / aria2 becomes a lazy fallback / per-host concurrency budget / resume gate / source attribution | released (`0.9.12`) |
-| `0.6.x` | v2 part 2 | proxy support (config + env + `NO_PROXY`) / collapse detection at 20% and 60% / reconnect without spending retries | released (`0.9.12`) |
+| `0.5.x` | v2 part 1 | own segmented engine takes over transfers / aria2 becomes a lazy fallback / per-host concurrency budget / resume gate / source attribution | released (`0.9.13`) |
+| `0.6.x` | v2 part 2 | proxy support (config + env + `NO_PROXY`) / collapse detection at 20% and 60% / reconnect without spending retries | released (`0.9.13`) |
 | `1.0.0` | v2 | torrents | in progress |
 | `1.1.x` | v3 | user panel + callbacks into the agent | planned |
 
