@@ -1,9 +1,9 @@
-﻿import assert from 'node:assert/strict'
+import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { Engine } from 'file:///D:/ForDeepseek/DLS/server/lib/engine/index.js'
+import { Engine } from '../lib/engine/index.js'
 
 // 发布前那道门：字节齐了，但「允许写到这儿」在传输期间被收回 → 不发布
 test('beforePublish 拒绝时，成品路径上不出现文件', async () => {
