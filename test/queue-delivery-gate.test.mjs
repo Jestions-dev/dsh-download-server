@@ -110,6 +110,7 @@ test('摘要正确时 download_status 必须报 contentVerified: true', async ()
 
     assert.equal(done.state, 'completed')
     assert.equal(done.contentVerified, true, '给了摘要且对上了，就是「内容已验证」')
+    assert.equal(done.sha256Result, 'matched', '实测过：靠 expectSha256 推导会把已经校验成功的任务报成 mismatched')
     assert.ok((await fs.readFile(dest)).equals(GOOD))
   } finally {
     await queue.close()
