@@ -33,7 +33,7 @@
 | | |
 | --- | --- |
 | **npm 下载** | 上周约 5,000 次、上月约 7,200 次（2026 年 12 月，[实时数据](https://api.npmjs.org/downloads/point/last-week/dsh-dl-server)） |
-| **Star** | 539 —— 大部分来自[介绍视频](https://www.bilibili.com/video/BV1gzWn66ES5)（约 4,600 播放）带的一波 |
+| **Star** | 539 —— 大部分来自[首发视频](https://www.bilibili.com/video/BV1gzWn66ES5)（约 4,600 播放、244 评论）带的一波，[v1.x 完结那条](https://www.bilibili.com/video/BV1gisV6pEqu)另有约 1,700 |
 | **Issue** | 开过 4 条、关了 4 条 —— 每一条关于传输层的反馈都变成了一个版本 |
 | **市场** | 已提交[开放插件市场](https://github.com/polang233/dsh-plugin-index/issues/1058)复核 |
 

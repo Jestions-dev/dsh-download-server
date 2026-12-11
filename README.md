@@ -33,7 +33,7 @@ Numbers here come from npm and GitHub directly, so anyone can check them.
 | | |
 | --- | --- |
 | **npm downloads** | ~5,000 in the last week, ~7,200 in the last month (December 2026 — [live figures](https://api.npmjs.org/downloads/point/last-week/dsh-dl-server)) |
-| **Stars** | 539 — most arrived in one burst after the [intro video](https://www.bilibili.com/video/BV1gzWn66ES5) (≈4,600 views) |
+| **Stars** | 539 — most arrived in one burst after the [intro video](https://www.bilibili.com/video/BV1gzWn66ES5) (≈4,600 views, 244 comments); the [v1 wrap-up](https://www.bilibili.com/video/BV1gisV6pEqu) adds ≈1,700 more |
 | **Issues** | 4 opened, 4 closed — every report about the transfer layer became a release |
 | **Marketplace** | submitted to the [Open Plugin Market](https://github.com/polang233/dsh-plugin-index/issues/1058), under review |
 
