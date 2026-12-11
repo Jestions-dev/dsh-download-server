@@ -18,12 +18,26 @@ A persistent download queue for DeepSeek Harness.
   <a href="https://www.dsh.so/artifact/dsh-download-server/?ref=badge-install"><img src="https://cdn.dsh.so/badge/install/dsh-download-server@0.2.3-alpha.2.svg" alt="dsh.so install verified" /></a>
   <br />
   <a href="https://www.npmjs.com/package/dsh-dl-server"><img src="https://img.shields.io/npm/v/dsh-dl-server" alt="npm version" /></a>
+  <a href="https://www.npmjs.com/package/dsh-dl-server"><img src="https://img.shields.io/npm/dw/dsh-dl-server?label=weekly%20downloads" alt="weekly downloads" /></a>
   <a href="https://www.npmjs.com/package/dsh-dl-server"><img src="https://img.shields.io/npm/dt/dsh-dl-server?label=total%20downloads" alt="total downloads" /></a>
   <a href="https://github.com/Jestions-dev/dsh-download-server/stargazers"><img src="https://img.shields.io/github/stars/Jestions-dev/dsh-download-server" alt="GitHub stars" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/npm/l/dsh-dl-server" alt="license" /></a>
 </p>
 
 <img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.en.jpg" alt="DLS preview — a persistent download queue for DeepSeek Harness" />
+
+## Adoption
+
+Numbers here come from npm and GitHub directly, so anyone can check them.
+
+| | |
+| --- | --- |
+| **npm downloads** | ~5,000 in the last week, ~7,200 in the last month (December 2026 — [live figures](https://api.npmjs.org/downloads/point/last-week/dsh-dl-server)) |
+| **Stars** | 539 — most arrived in one burst after the [intro video](https://www.bilibili.com/video/BV1gzWn66ES5) (≈4,600 views) |
+| **Issues** | 4 opened, 4 closed — every report about the transfer layer became a release |
+| **Marketplace** | submitted to the [Open Plugin Market](https://github.com/polang233/dsh-plugin-index/issues/1058), under review |
+
+That star burst is worth being explicit about: **installs kept arriving after the video stopped being new**, which is the part a one-off spike cannot explain. The tool is quiet — people install it, it works, they don't file anything.
 
 ---
 

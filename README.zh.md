@@ -18,12 +18,26 @@
   <a href="https://www.dsh.so/artifact/dsh-download-server/?ref=badge-install"><img src="https://cdn.dsh.so/badge/install/dsh-download-server@0.2.3-alpha.2.svg" alt="dsh.so 安装验证" /></a>
   <br />
   <a href="https://www.npmjs.com/package/dsh-dl-server"><img src="https://img.shields.io/npm/v/dsh-dl-server" alt="npm 版本" /></a>
+  <a href="https://www.npmjs.com/package/dsh-dl-server"><img src="https://img.shields.io/npm/dw/dsh-dl-server?label=weekly%20downloads" alt="周下载" /></a>
   <a href="https://www.npmjs.com/package/dsh-dl-server"><img src="https://img.shields.io/npm/dt/dsh-dl-server?label=total%20downloads" alt="累计下载" /></a>
   <a href="https://github.com/Jestions-dev/dsh-download-server/stargazers"><img src="https://img.shields.io/github/stars/Jestions-dev/dsh-download-server" alt="GitHub star" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/npm/l/dsh-dl-server" alt="许可证" /></a>
 </p>
 
 <img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.zh.jpg" alt="DLS 预览 — DSH 的常驻下载队列" />
+
+## 采用情况
+
+数字来自 npm 和 GitHub 本身，谁都能自己核对。
+
+| | |
+| --- | --- |
+| **npm 下载** | 上周约 5,000 次、上月约 7,200 次（2026 年 12 月，[实时数据](https://api.npmjs.org/downloads/point/last-week/dsh-dl-server)） |
+| **Star** | 539 —— 大部分来自[介绍视频](https://www.bilibili.com/video/BV1gzWn66ES5)（约 4,600 播放）带的一波 |
+| **Issue** | 开过 4 条、关了 4 条 —— 每一条关于传输层的反馈都变成了一个版本 |
+| **市场** | 已提交[开放插件市场](https://github.com/polang233/dsh-plugin-index/issues/1058)复核 |
+
+那一波 star 值得说清楚：**视频不再新之后，安装量还在持续进来** —— 这是一次性刷量解释不了的部分。这个工具很安静，装了就用，不多话。
 
 ---
 
