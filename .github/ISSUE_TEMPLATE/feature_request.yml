@@ -25,7 +25,7 @@ body:
         我在 DSH 里下模型权重，同一个文件被三个会话各下了一遍，
         磁盘上出现三份。问题是：队列不认内容，只认路径。
     validations:
-      required: true
+      required: false
 
   - type: textarea
     id: proposal
@@ -48,7 +48,7 @@ body:
         - v3（界面）
         - 不确定，你判断
     validations:
-      required: true
+      required: false
 
   - type: textarea
     id: alternatives

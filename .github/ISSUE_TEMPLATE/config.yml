@@ -1,4 +1,4 @@
-blank_issues_enabled: false
+blank_issues_enabled: true
 contact_links:
   - name: 安全漏洞（私密报告）
     url: https://github.com/Jestions-dev/dsh-download-server/security/advisories/new

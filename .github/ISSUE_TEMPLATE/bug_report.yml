@@ -19,7 +19,7 @@ body:
       description: "`npm view dsh-dl-server version`，或 profile 里 `node_modules/dsh-dl-server/package.json` 的 version"
       placeholder: "0.1.0"
     validations:
-      required: true
+      required: false
 
   - type: input
     id: dsh-version
@@ -28,7 +28,7 @@ body:
       description: 桌面版看「关于」，命令行跑 `dsh --version`。注意 profile 实际装的版本可能和文档不一样
       placeholder: "0.2.1-rc.5"
     validations:
-      required: true
+      required: false
 
   - type: input
     id: os
@@ -36,7 +36,7 @@ body:
       label: 系统
       placeholder: "Windows 11 24H2 / macOS 15.1 / Ubuntu 24.04"
     validations:
-      required: true
+      required: false
 
   - type: dropdown
     id: aria2
@@ -49,7 +49,7 @@ body:
         - 没装
         - 不知道
     validations:
-      required: true
+      required: false
 
   - type: dropdown
     id: stage
@@ -64,7 +64,7 @@ body:
         - pause / resume 有问题
         - 其他
     validations:
-      required: true
+      required: false
 
   - type: textarea
     id: what-happened
@@ -75,7 +75,7 @@ body:
         我调了 download_enqueue 下 https://...，期望返回 jobId，
         实际返回 {"ok":false,"code":"..."}。
     validations:
-      required: true
+      required: false
 
   - type: textarea
     id: tool-output
