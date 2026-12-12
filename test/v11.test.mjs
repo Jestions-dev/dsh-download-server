@@ -226,10 +226,14 @@ test('a session that queued a batch does not starve the other one', async () => 
   const started = []
   /** @type {Map<string, () => void>} */
   const releases = new Map()
+  // The transport channel now writes a staging file and the queue publishes it,
+  // so the destination it is handed carries a .dls-stage suffix (issue #6 H8).
+  const stageOf = (target) => target.replace(/\.dls-stage$/, '')
   const transport = {
     transfer: async (options) => {
-      started.push(options.destPath)
-      await new Promise((resolve) => releases.set(options.destPath, () => resolve({ bytes: 1, total: 1 })))
+      const key = stageOf(options.destPath)
+      started.push(key)
+      await new Promise((resolve) => releases.set(key, () => resolve({ bytes: 1, total: 1 })))
       return { bytes: 1, total: 1 }
     },
   }
