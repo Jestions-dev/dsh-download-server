@@ -19,6 +19,7 @@ A persistent download queue for DeepSeek Harness.
   <br />
   <a href="https://www.npmjs.com/package/dsh-dl-server"><img src="https://img.shields.io/npm/v/dsh-dl-server" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/dsh-dl-server"><img src="https://img.shields.io/npm/dt/dsh-dl-server?label=total%20downloads" alt="total downloads" /></a>
+  <a href="https://dshopen.org/zh/plugins/dsh-dl-server/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fdshopen.org%2Fbadge%2Fdsh-dl-server.json" alt="Open Plugin Market" /></a>
   <a href="https://github.com/Jestions-dev/dsh-download-server/stargazers"><img src="https://img.shields.io/github/stars/Jestions-dev/dsh-download-server" alt="GitHub stars" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/npm/l/dsh-dl-server" alt="license" /></a>
 </p>
@@ -34,7 +35,8 @@ Numbers here come from npm and GitHub directly, so anyone can check them.
 | **npm downloads** | ~5,000 in the last week, ~7,200 in the last month (December 2026 — [live figures](https://api.npmjs.org/downloads/point/last-week/dsh-dl-server)) |
 | **Stars** | 539 — most arrived in one burst after the [intro video](https://www.bilibili.com/video/BV1gzWn66ES5) (≈4,600 views, 244 comments); the [v1 wrap-up](https://www.bilibili.com/video/BV1gisV6pEqu) adds ≈1,700 more |
 | **Issues** | 4 opened, 4 closed — every report about the transfer layer became a release |
-| **Listings** | in [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) (26.5k ★) — [added](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/13350), [description refreshed](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21381); submitted to the [Open Plugin Market](https://github.com/polang233/dsh-plugin-index/issues/1058), under review |
+| **Listings** | [`awesome-dsh-plugin`](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) (26.5k ★) — [added](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/13350), [description refreshed](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21381) · **listed in the [Open Plugin Market](https://dshopen.org/plugins/dsh-dl-server/)** since 2026-12-12 |
+| **Review** | static security review passed — `✅ 已审查` on the market page, recorded against v0.9.22 |
 
 That star burst is worth being explicit about: **installs kept arriving after the video stopped being new**, which is the part a one-off spike cannot explain. The tool is quiet — people install it, it works, they don't file anything.
 
