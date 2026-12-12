@@ -59,12 +59,12 @@
 设置 → 插件 → 安装第三方插件 → 添加插件
 ```
 
-输入框里填 **`dsh-dl-server@0.10.0`**，确认，然后**重启一次 DSH**。
+输入框里填 **`dsh-dl-server@0.10.1`**，确认，然后**重启一次 DSH**。
 
 ### 方式二：命令行
 
 ```sh
-dsh plugin add dsh-dl-server@0.10.0
+dsh plugin add dsh-dl-server@0.10.1
 ```
 
 > **带上版本号。** `0.1.0` 把 `@deepseek-ai/dsh-storage-domain` 声明成了普通依赖，pnpm 会给插件装第二份，服务和宿主对不上、插件挂不住（全部 `pending`）。0.1.1 改成 `peerDependencies` 已修复。
