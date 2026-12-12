@@ -89,6 +89,11 @@
 14  BT 引擎：块位图、magnet、metadata 交换、tracker/DHT
 ```
 
+**状态（2026-12-12）：** 协议层、磁力元数据交换、tracker（HTTP + UDP）、web seed、
+piece 校验与续传、队列接线已落地，落在 `lib/bt/`（bencode / metainfo / tracker / wire /
+picker / engine / transfer，约 2,400 行，零依赖）。**DHT（BEP 5）未落地** ——
+本机所在校园网 UDP 6881 与 UDP tracker 全部超时，写了也验不了，等换网或换机再说。
+
 ### 横跨全部
 
 ```
@@ -116,6 +121,7 @@
 | 并发策略 | 起步 8 + 长窗观测后调整；**不用 2 秒短窗**（代理线路上慢启动要 60 秒） | 本机实测 |
 | HLS / DASH | 外包给 yt-dlp，150–250 行适配器；不进块模型 | `py-assets` |
 | BT | 不用 webtorrent（不落盘 piece）、不接 libtorrent（py3.14 无 wheel） | `bt-node` / `py-assets` |
+| BT 实现 | 自研协议栈，零依赖；每块 SHA-1 验过才算数，恢复时逐块重验（不信位图） | 2026-12-12 |
 | **下载位置** | **没有默认值。** 调用必须给 `dest` —— 默认位置是浏览器行为，属于 v3 的人类 UI | 用户（2026-12-10） |
 | **写盘授权** | 入队、启动、恢复、发布前，都按**任务所属会话**的有效写盘授权判定；越权拒绝并说明原因 | 用户（2026-12-10） |
 | **放行口令** | `allowUnrestrictedWrites: "WaitNoJest"` —— 配置项，**只有人能填**，模型传不进来 | 用户（2026-12-10） |
@@ -189,7 +195,8 @@ DLS 在插件宿主进程里直接用 `node:fs` 写文件，**不经过 DSH 的�
 
 ```
 webtorrent              39 依赖 / 178 包 / 33.4 MB + 7.5 MB 原生 .node，且不落盘 piece
-自写 BT 协议栈（短期）    aria2 那 1,130 KB C++；v2.x 才动，且照 bt-core 的最小完备集
+自写 BT 协议栈           **已做（2026-12-12）**，按 bt-core 的最小完备集：BEP 3/9/10/15/19/23/27，
+                           不含 uTP、MSE 加密、PEX、做种；DHT 缺
 HLS 自研                 2,400–8,600 行，外包 150–250
 reqrio                   npm 包里带预编译 .dll/.so/.dylib
 curl_cffi                自带 3.92 MB libcurl-impersonate DLL，解决我们还没遇到的问题
@@ -318,3 +325,34 @@ v2.1 的三项落在 0.6.0 – 0.7.x：代理支持（配置 / env / 单任务�
 
 *2026-12-09 更新：v2.1 三项（代理 / 崩塌检测 / 崩塌重连）确认落地，排期只剩 v2.x 与 v3；
 续传门的边界转成 contentVerified 契约（0.9.7）。审计 12 条修复见 issue #4（已关闭）。*
+
+## 11. v2.x 种子 / 磁力（2026-12-12 写）
+
+**已交付（`lib/bt/`，零运行时依赖）：**
+
+```
+bencode.js   BEP 3 编解码，严格（键序 / 前导零 / 安全整数），info-hash 取原始字节切片
+metainfo.js  .torrent 与 magnet 解析，多文件单一字节轴，BEP 47 padding，路径清洗与重名拒绝
+tracker.js   HTTP announce（保留 tracker 自带 query，如 passkey）+ BEP 15 UDP + BEP 23 紧凑列表
+wire.js      BEP 3 线协议 / BEP 10 扩展握手 / BEP 9 ut_metadata / BEP 6 have-all|have-none
+picker.js    顺序游标 + peer 提示；piece 与 block 两级在途
+engine.js    调度：web seed 排名（按实测吞吐）、piece 校验、断点重验、暂存式发布
+transfer.js  磁力取元数据（等扩展握手）、info+sources 双层缓存、失败换 peer
+```
+
+**进度模型（与 HTTP 那条路的根本区别）：** HTTP 的真相是 part 文件长度（前缀）；
+种子的真相是 **piece 集合**。所以记录里存 `btPieces`（索引表），恢复时逐块重读并重算 SHA-1，
+对不上就丢掉重下 —— 位图只是主张，不是事实。
+
+**发布：** 磁盘上是 `<dir>/.dls-parts/<jobKey>/` 里的单个 `blob`（按 torrent 的全局字节轴稀疏写入）；
+完成后单文件 rename、多文件按范围复制，**先写 `<target>.dls-new` 再替换**，
+并且只拒绝 torrent 自己提供的路径段里的符号链接 / junction（调用方给的路径不查）。
+
+**未做（明确）：** DHT（BEP 5）、uTP、MSE 加密、PEX、做种 / 上传、跨种子共享 piece、
+多文件发布的目录级事务回滚（逐文件原子，整目录不是）。
+
+**2026-12-12 的一轮外部审查**（Codex，两份：协议层 / 接线层）共 43 条，
+5 条 critical 全是「P2P 根本跑不起来」级别：request 缺 4 字节长度前缀、扩展握手缺 extension id 0、
+负长度帧死循环、peer manager 先于 tracker 发现启动、握手后没有 socket error 监听。
+另有本机自查一条：`newPeerId()` 是 21 字节（BEP 3 要求 20）。
+全部已修，并补了 13 条回归用例（`test/bt-regressions.test.mjs`、`test/queue-torrent-safety.test.mjs`）。*

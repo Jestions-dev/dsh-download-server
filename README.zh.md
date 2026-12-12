@@ -36,7 +36,7 @@
 | **Star** | 539 —— 大部分来自[首发视频](https://www.bilibili.com/video/BV1gzWn66ES5)（约 4,600 播放、244 评论）带的一波，[v1.x 完结那条](https://www.bilibili.com/video/BV1gisV6pEqu)另有约 1,700 |
 | **Issue** | 开过 4 条、关了 4 条 —— 每一条关于传输层的反馈都变成了一个版本 |
 | **收录** | [`awesome-dsh-plugin`](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)（26.5k ★）：[加入](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/13350) · [描述更新](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21381) ／ **已上架[开放插件市场](https://dshopen.org/zh/plugins/dsh-dl-server/)**（2026-12-12） |
-| **审查** | 静态安全审查通过 —— 市场页上标着 `✅ 已审查`，记录对应 v0.9.24 |
+| **审查** | 静态安全审查通过 —— 市场页上标着 `✅ 已审查`，记录对应 v0.9.25 |
 
 那一波 star 值得说清楚：**视频不再新之后，安装量还在持续进来** —— 这是一次性刷量解释不了的部分。这个工具很安静，装了就用，不多话。
 
@@ -59,12 +59,12 @@
 设置 → 插件 → 安装第三方插件 → 添加插件
 ```
 
-输入框里填 **`dsh-dl-server@0.9.24`**，确认，然后**重启一次 DSH**。
+输入框里填 **`dsh-dl-server@0.9.25`**，确认，然后**重启一次 DSH**。
 
 ### 方式二：命令行
 
 ```sh
-dsh plugin add dsh-dl-server@0.9.24
+dsh plugin add dsh-dl-server@0.9.25
 ```
 
 > **带上版本号。** `0.1.0` 把 `@deepseek-ai/dsh-storage-domain` 声明成了普通依赖，pnpm 会给插件装第二份，服务和宿主对不上、插件挂不住（全部 `pending`）。0.1.1 改成 `peerDependencies` 已修复。
@@ -115,6 +115,53 @@ dsh plugin add dsh-dl-server@0.9.24
 就这么两句。装上不等于会用，告诉他们才算。
 
 
+---
+
+## 种子 / 磁力
+
+同一个 `download_enqueue` 收三种源：HTTP(S) 文件、一个返回 `.torrent` 的 HTTP(S) 地址、`magnet:` 链接。
+第一种走自研的分段引擎；后两种变成一个**种子任务**，走另一套引擎（`lib/bt/`）——因为它对「进度」的定义完全不同。
+
+```
+download_enqueue urls: ["magnet:?xt=urn:btih:…&tr=udp://tracker.example:1337/announce"] dest: "D:/out/debian.iso"
+download_enqueue urls: ["https://cdimage.debian.org/…/debian-13.8.0-amd64-netinst.iso.torrent"] dest: "D:/out"
+download_enqueue urls: ["https://host/path/torrent/"] kind: "torrent" dest: "D:/out/arch.iso"   ← 地址不带 .torrent 后缀
+download_enqueue urls: ["https://host/file.torrent"] kind: "file" dest: "D:/out/file.torrent"    ← 只想把种子文件存下来
+```
+
+**协议栈是自己写的，不是引库。** `webtorrent` 39 个直接依赖且一个字节的 piece 状态都不落盘；libtorrent 在
+这台机器的 Python 上没有 wheel。`lib/bt/` 约 3,600 行，只用 Node 内置：BEP 3（线协议）、BEP 5（DHT）、
+BEP 9（`ut_metadata`）、BEP 10（扩展握手）、BEP 15（UDP tracker）、BEP 19（web seed）、BEP 23（紧凑 peer 列表）、
+BEP 47（padding）。没有 uTP、没有 MSE 加密、没有 PEX，也不做种。
+
+换来的东西：
+
+- **每一块都验过才算数**：SHA-1 对不上就换人重下，未经校验的字节进不了位图。
+- **续传是 piece 集合，不是字节数**：暂停会留下 `btPieces`（已验证的索引），恢复时**逐块重算哈希**。账本只是主张，哈希才是证据。
+- **源可以互换**：peer（tracker / DHT）和 web seed（种子里的镜像）进同一条流水线。460 个镜像的种子按**实测吞吐**排名，不按列表顺序。
+- **发布是分两步的**：字节先落到 `<目标>.dls-new`，摘要和写入授权都在**分片文件上**先验过，通过了才替换目标——失败时目标路径上原样不动。
+
+### 实测（2026-12-12，本机）
+
+| 场景 | 结果 |
+|---|---|
+| Arch ISO 1.27 GB，460 个 web seed 镜像 | 60 秒 842 MiB，峰值 **28.6 MiB/s**（镜像要排名；抽得差的一轮 4–12 MiB/s） |
+| Debian netinst 758 MB，两个境外镜像 | 约 0.25 MiB/s —— 是镜像单连接只有 24 KB/s，不是引擎慢 |
+| 同一个 Debian 种子，**关掉 web seed 只走 peer** | 30.0 MiB / 120 块，全部校验通过，79 秒（手机热点） |
+| 带 tracker 的 `magnet:`，**没有种子文件、没有 web seed** | 33–44 秒取到元数据（`ut_metadata`），之后从 peer 拉到 6–8 MiB |
+
+### 已知边界
+
+```
+不做种             piece 不回传，保种比例请在别处维持
+有些网没有 DHT     校园网/公司网常常只放 DNS 的 UDP；这种网里只有 tracker 或 web seed 能找 peer（实测过，不是假设）
+无 tracker 的磁力   依赖 DHT；DHT 被挡住时任务报 bt-no-peers，不会假装在跑
+多文件发布         逐文件原子、不是整目录事务：发布途中断电可能留下新旧混杂的目录
+真 swarm 吞吐      未在大规模 swarm 上测过：peer 那条路只对着手机热点和假 peer 服务器验过
+```
+
+---
+
 ## 它解决什么
 
 现有的 DSH 下载插件几乎都是「一个工具函数 + 阻塞等到文件落地」。它们让下载**变快**，但没解决三件事：
@@ -137,7 +184,7 @@ DLS 做的是**队列层**，不是传输层。
 
 | 工具 | 作用 |
 | --- | --- |
-| `download_enqueue` | 入队，**立刻返回** jobId，不等下载 |
+| `download_enqueue` | 入队，**立刻返回** jobId，不等下载。源可以是 URL、`.torrent` 或 `magnet:` |
 | `download_status` | 看队列和单个任务的进度（`J#1042` 这种 id） |
 | `download_wait` | 等某个任务到终态，带超时 |
 | `download_pause` | 暂停，**保留已下字节** |
@@ -234,6 +281,16 @@ download_enqueue  urls=[...]  dest=...  connections=16
 | **混源摘要失败先隔离** | 多个镜像都供过字节、摘要却不对时，拉黑「最后用的那条」只是猜。现在改成一次只用一条源重试，每一轮都在收集证据。 |
 | **故障注入服务器** | `_probe/fault-server.mjs` 按需复现十种坏法：`ignore-range`、`short-range`、`truncate`、`stall`、`flip-content`（传输途中换成等长文件）等等。状态机对着它测，不只对着为某条测试写的假服务器。 |
 
+## 0.9.25 新增
+
+| | |
+| --- | --- |
+| **种子 / 磁力** | `download_enqueue` 收 `.torrent` 地址和 `magnet:` 链接。`lib/bt/` 自研协议栈（BEP 3/5/9/10/15/19/23/47），零依赖。每块 SHA-1 校验、piece 集合续传、web seed 按实测吞吐排名。 |
+| **两套引擎，一套状态机** | 种子任务的入队、暂停、恢复、取消、清理和 HTTP 任务完全一样。进度是**已验证的 piece 集合**（`btPieces`）而不是字节前缀；`download_status` 另给 `torrent.pieces`、`torrent.peers` 和 `pieceVerified`。 |
+| **发布不会毁掉好文件** | 摘要和写盘授权都在分片文件上重判一次，通过了才碰目标路径。`sha256` 不符时任务失败、原文件原样保留——HTTP 那条路以前在这件事上栽过。 |
+| **按类型去重** | 同一个目标路径上，`kind: "file"` 和 `kind: "torrent"` 是两个任务；一个已完成会挡住另一个，而不是被悄悄覆盖。 |
+| **43 条审查意见** | 外部审查在这套新引擎里找到 5 个「所有测试都绿、但 peer 连接结构上不可能成功」的缺陷：`request` 少 4 字节长度前缀、扩展握手少 extension id、有符号帧长会让事件循环死锁、peer 管理器先于 tracker 发现启动、握手后没有 socket error 监听。外加一条 21 字节的 peer id（BEP 3 要求 20）。全部修掉，每条都补了回归用例。 |
+
 ## 用它
 
 ```
@@ -287,6 +344,11 @@ agent 会调 `download_enqueue` 两次拿到 `J#10` / `J#11`，然后 `download_
 - **aria2 不在也不掉能力** —— 引擎是默认传输层。aria2 是可选通道（作业上 `channel: "aria2"`，或配置里 `channel: "aria2"`）；机器上没有时要求它会退回引擎并说明，不会让作业失败。
 - **分段不总是更快。** 按 IP 数并发区间的站点会回 `429`，每 host 预算会自动退档，但从这种站点下载出来的速度会低于线路本来的样子。那是站点的规矩，不是 bug。
 - **下载途中被换掉的文件会被发现**，得到的是重下，而不是一个长度对、内容错的文件。
+- **种子任务需要网络允许的源。** web seed（种子里的 BEP 19 镜像）走普通 HTTPS，不需要别的；peer 需要
+  tracker 或 DHT，而很多校园网/公司网两者都拦 —— 任务会以 `bt-no-peers` / `bt-no-source` 失败并写清试过
+  哪条通道，而不是假装在下载。
+- **种子进度不是一个字节数。** 暂停时 `partialRetained: true`、报的是块数；恢复会重新算这些块的哈希，
+  而不是信账本。所以恢复的头几秒是磁盘在忙，不是网络。
 - **`completed` 有两种含义，别混。** 给了可信 `sha256`，引擎会在**发布之前**校验成品 ——
   不符就报错，目标路径上什么都不会留下。不给摘要，引擎只承诺「字节传完了」；源如果在传输中
   换成一个等长的版本，仍可能产出「长度对、内容混版」。`download_status` 的 `contentVerified`
@@ -345,7 +407,8 @@ agent 会调 `download_enqueue` 两次拿到 `J#10` / `J#11`，然后 `download_
 | `0.4.1` | 补丁 | 没装 aria2 从"静默变慢"改成"明确警告 + 安装命令"；`download_status` 能看出走的哪条通道 | 已发布 |
 | `0.5.x` | v2 第一段 | 自研分段引擎接管传输 / aria2 降为懒启动兜底 / 每 host 并发预算 / 续传门 / 源归因 | 已发布（`0.9.24`） |
 | `0.6.x` | v2 第二段 | 代理（配置 + env + `NO_PROXY`）/ 崩塌检测 20% 与 60% 两档 / 重连不烧重试次数 | 已发布（`0.9.24`） |
-| `1.0.0` | v2 | 种子与磁力 | 开发中 |
+| `0.9.25` | v2 第三段 | 种子与磁力：自研 BEP 3/5/9/10/15/19/23/47 协议栈、逐块校验、piece 集合续传、web seed 按实测吞吐排名 | 已发布（`0.9.25`） |
+| `1.0.0` | v2 | 种子与磁力，收尾加固 | 开发中 |
 | `1.1.x` | v3 | 用户面板 + 操作回传 agent | 计划 |
 
 **为什么 0.x 一直拖到 v2：** 1.0.0 在语义化版本里意味着「工具名和配置项从此不破坏性变更」。v2 才会动到传输层和工具集合，在那之前不配叫 1.0。

@@ -36,7 +36,7 @@ Numbers here come from npm and GitHub directly, so anyone can check them.
 | **Stars** | 539 — most arrived in one burst after the [intro video](https://www.bilibili.com/video/BV1gzWn66ES5) (≈4,600 views, 244 comments); the [v1 wrap-up](https://www.bilibili.com/video/BV1gisV6pEqu) adds ≈1,700 more |
 | **Issues** | 4 opened, 4 closed — every report about the transfer layer became a release |
 | **Listings** | [`awesome-dsh-plugin`](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) (26.5k ★) — [added](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/13350), [description refreshed](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21381) · **listed in the [Open Plugin Market](https://dshopen.org/plugins/dsh-dl-server/)** since 2026-12-12 |
-| **Review** | static security review passed — `✅ 已审查` on the market page, recorded against v0.9.24 |
+| **Review** | static security review passed — `✅ 已审查` on the market page, recorded against v0.9.25 |
 
 That star burst is worth being explicit about: **installs kept arriving after the video stopped being new**, which is the part a one-off spike cannot explain. The tool is quiet — people install it, it works, they don't file anything.
 
@@ -59,12 +59,12 @@ That star burst is worth being explicit about: **installs kept arriving after th
 Settings → Plugins → Install a third-party plugin → Add plugin
 ```
 
-Type **`dsh-dl-server@0.9.24`**, confirm, then **restart DSH once**.
+Type **`dsh-dl-server@0.9.25`**, confirm, then **restart DSH once**.
 
 ### From the command line
 
 ```sh
-dsh plugin add dsh-dl-server@0.9.24
+dsh plugin add dsh-dl-server@0.9.25
 ```
 
 > **Pin the version.** `0.1.0` declared `@deepseek-ai/dsh-storage-domain` as a regular dependency, so pnpm installed a second copy inside the plugin; the injected service then no longer matched the host and the plugin never mounted (every service stayed `pending`). `0.1.1` moves it to `peerDependencies`.
@@ -134,6 +134,63 @@ immediately; `download_wait` blocks until it is done (default 60 s) — do not p
 
 ---
 
+---
+
+## Torrents and magnets
+
+The same `download_enqueue` call takes three shapes of source: an HTTP(S) file, an HTTP(S) URL that
+serves a `.torrent`, and a `magnet:` link. The first one goes through the segmented HTTP engine; the
+last two become a **torrent job**, which is a different engine (`lib/bt/`) with a different idea of
+progress.
+
+```
+download_enqueue urls: ["magnet:?xt=urn:btih:…&tr=udp://tracker.example:1337/announce"] dest: "D:/out/debian.iso"
+download_enqueue urls: ["https://cdimage.debian.org/…/debian-13.8.0-amd64-netinst.iso.torrent"] dest: "D:/out"
+download_enqueue urls: ["https://host/path/torrent/"] kind: "torrent" dest: "D:/out/arch.iso"   ← no .torrent suffix
+download_enqueue urls: ["https://host/file.torrent"] kind: "file" dest: "D:/out/file.torrent"    ← save the file itself
+```
+
+**It is written here, not borrowed.** `webtorrent` is 39 direct dependencies and keeps no piece
+state; libtorrent has no wheel for the Python this machine runs. `lib/bt/` is ~3.6k lines of Node
+builtins: BEP 3 (wire), BEP 5 (DHT), BEP 9 (`ut_metadata`), BEP 10 (extension handshake), BEP 15 (UDP
+tracker), BEP 19 (web seeds), BEP 23 (compact peers), BEP 47 (padding). No uTP, no MSE encryption, no
+PEX, and no seeding — this is a leech.
+
+What that buys:
+
+- **Every piece is checked** against the SHA-1 in the metainfo before it counts. A piece that fails is
+  re-fetched from someone else; nothing enters the bitmap unverified.
+- **Resume is a piece set, not a byte count.** A paused job keeps `btPieces` (verified indexes) and
+  re-hashes every one of them on resume. The ledger is a claim; the hashes are the proof.
+- **Sources are interchangeable.** Peers (tracker, DHT) and web seeds (BEP 19 mirrors) feed the same
+  pipeline. A torrent with 460 mirrors gets them ranked by measurement, not by list order.
+- **Publishing is staged.** Bytes land in `<dest>.dls-new` and replace the target only once complete;
+  a digest check and a permission check run first, on the part file, before anything is overwritten.
+
+### Measured (2026-12-12, this machine)
+
+| What | Result |
+|---|---|
+| Arch ISO 1.27 GB, 460 web-seed mirrors | 842 MiB in 60 s, peak **28.6 MiB/s** (mirrors are ranked; a bad sample gives 4–12 MiB/s) |
+| Debian netinst 758 MB, two mirrors abroad | ~0.25 MiB/s — the mirrors are 24 KB/s single-stream, not the engine |
+| Same Debian torrent, **web seed disabled, peers only** | 30.0 MiB in 120 pieces, all verified, 79 s (mobile hotspot) |
+| `magnet:` with trackers, **no .torrent, no web seed** | metadata in 33–44 s via `ut_metadata`, then 6–8 MiB from peers |
+
+### Known limits
+
+```
+No seeding             pieces are never served back; hold ratio elsewhere
+No DHT on some nets    campus/office networks often drop outbound UDP except DNS, and then only
+                       trackers or web seeds can find peers (this was measured, not assumed)
+Trackerless magnets    need DHT; with DHT blocked the job fails with bt-no-peers instead of hanging
+Multi-file publishing  atomic per file, not per directory: an interrupted publish can leave a
+                       directory with some new files and some old ones
+Real swarm throughput  unmeasured at scale: the peer path is verified against a mobile hotspot and
+                       a fake peer server, not against a big public swarm
+```
+
+---
+
 ## Why
 
 Most DSH downloaders are one tool function that blocks until the file lands. They make downloads **fast**; they don't solve three things:
@@ -156,7 +213,7 @@ A download started in one session is visible to every other session — progress
 
 | Tool | What it does |
 | --- | --- |
-| `download_enqueue` | Queue a job, **return immediately** with a job id |
+| `download_enqueue` | Queue a job, **return immediately** with a job id. Takes a URL, a `.torrent`, or a `magnet:` |
 | `download_status` | Inspect the queue or a single job (`J#1042`) |
 | `download_wait` | Block until a job reaches a terminal state, with a timeout |
 | `download_pause` | Pause, **keeping the bytes already on disk** |
@@ -258,6 +315,16 @@ showing each host's current budget and any cooldown in progress.
 | **Mixed-source digest failures isolate** | When several mirrors contributed bytes and the digest is wrong, banning "the last one used" is a guess. The job now retries one source at a time, so each attempt produces evidence. |
 | **A fault-injection server** | `_probe/fault-server.mjs` reproduces ten misbehaviours on demand — `ignore-range`, `short-range`, `truncate`, `stall`, `flip-content` (equal-length replacement mid-transfer) and more. state machines are tested against it, not only against fakes written for one test. |
 
+## New in 0.9.25
+
+| | |
+| --- | --- |
+| **Torrents and magnets** | `download_enqueue` accepts `.torrent` URLs and `magnet:` links. Own protocol stack in `lib/bt/` (BEP 3/5/9/10/15/19/23/47), zero dependencies. Per-piece SHA-1 verification, piece-set resume, web seeds ranked by measured throughput. |
+| **Two engines, one state machine** | A torrent job is queued, paused, resumed, cancelled and cleaned up exactly like an HTTP job. Progress is a verified piece set (`btPieces`) rather than a byte prefix; `download_status` reports `torrent.pieces`, `torrent.peers` and a separate `pieceVerified`. |
+| **Publishing cannot clobber a good file** | The digest and the write permission are both re-checked on the part file before the destination is touched. A `sha256` mismatch fails the job and leaves the existing file alone — which is what it used to get wrong in a different way for HTTP. |
+| **Kind-aware dedupe** | `kind: "file"` and `kind: "torrent"` on the same destination are two different jobs; a completed one blocks the other instead of being silently overwritten. |
+| **43 review findings, fixed** | An external review of the new engine found five defects that made peer connections *structurally* impossible while every test was green: a missing 4-byte length prefix on `request`, a missing extension id on the handshake, a signed frame length that could freeze the event loop, peer dialling that started before discovery finished, and no socket error listener after the handshake. Plus a 21-byte peer id (BEP 3 wants 20). All fixed, each with a regression test. |
+
 ## Example
 
 ```
@@ -322,6 +389,14 @@ a campus network — a slower line than the table above, which is exactly why th
   slower than its line would suggest. That is the host's rule, not a bug.
 - **A file replaced on the server mid-download is detected**, so you get a restart instead of a
   file that is the right length and the wrong content.
+- **A torrent job needs sources the network allows.** Web seeds (BEP 19 mirrors inside the torrent)
+  work over plain HTTPS and need nothing else. Peers need a tracker or the DHT, and many campus /
+  office networks allow neither — the job then fails with `bt-no-peers` or `bt-no-source` and says
+  which channel it tried, instead of pretending to download.
+- **Torrent progress is not a byte count.** A paused torrent reports `partialRetained: true` and a
+  piece count; resuming re-hashes those pieces rather than trusting the ledger. Expect the first
+  seconds of a resume to be disk-bound, not network-bound.
+
 - **"Completed" has two meanings, and they are not the same.** Pass a trusted `sha256` and the
   engine verifies the finished file *before* publishing it — a mismatch leaves nothing at the
   destination. Omit it and the engine only promises that the bytes were transferred; a source that
@@ -388,7 +463,8 @@ The roadmap names product stages (`v1`, `v1.1`, `v1.2`, `v1.3`, `v2`); npm versi
 | `0.4.1` | patch | missing aria2 is now a loud, actionable warning instead of a silent speed cliff; `download_status` reports the channel | released |
 | `0.5.x` | v2 part 1 | own segmented engine takes over transfers / aria2 becomes a lazy fallback / per-host concurrency budget / resume gate / source attribution | released (`0.9.24`) |
 | `0.6.x` | v2 part 2 | proxy support (config + env + `NO_PROXY`) / collapse detection at 20% and 60% / reconnect without spending retries | released (`0.9.24`) |
-| `1.0.0` | v2 | torrents | in progress |
+| `0.9.25` | v2 part 3 | torrents and magnets: own BEP 3/5/9/10/15/19/23/47 stack, per-piece verification, piece-set resume, web seeds ranked by throughput | released (`0.9.25`) |
+| `1.0.0` | v2 | torrents, hardened | in progress |
 | `1.1.x` | v3 | user panel + callbacks into the agent | planned |
 
 **Why 0.x lasts until v2:** `1.0.0` means "the tool names and config keys will not change incompatibly". Only v2 touches the transport and the tool set, so that is where 1.0 belongs.
