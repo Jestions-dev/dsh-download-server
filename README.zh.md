@@ -36,7 +36,7 @@
 | **Star** | 539 —— 大部分来自[首发视频](https://www.bilibili.com/video/BV1gzWn66ES5)（约 4,600 播放、244 评论）带的一波，[v1.x 完结那条](https://www.bilibili.com/video/BV1gisV6pEqu)另有约 1,700 |
 | **Issue** | 开过 4 条、关了 4 条 —— 每一条关于传输层的反馈都变成了一个版本 |
 | **收录** | [`awesome-dsh-plugin`](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)（26.5k ★）：[加入](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/13350) · [描述更新](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21381) ／ **已上架[开放插件市场](https://dshopen.org/zh/plugins/dsh-dl-server/)**（2026-12-12） |
-| **审查** | 静态安全审查通过 —— 市场页上标着 `✅ 已审查`，记录对应 v0.9.23 |
+| **审查** | 静态安全审查通过 —— 市场页上标着 `✅ 已审查`，记录对应 v0.9.24 |
 
 那一波 star 值得说清楚：**视频不再新之后，安装量还在持续进来** —— 这是一次性刷量解释不了的部分。这个工具很安静，装了就用，不多话。
 
@@ -59,12 +59,12 @@
 设置 → 插件 → 安装第三方插件 → 添加插件
 ```
 
-输入框里填 **`dsh-dl-server@0.9.23`**，确认，然后**重启一次 DSH**。
+输入框里填 **`dsh-dl-server@0.9.24`**，确认，然后**重启一次 DSH**。
 
 ### 方式二：命令行
 
 ```sh
-dsh plugin add dsh-dl-server@0.9.23
+dsh plugin add dsh-dl-server@0.9.24
 ```
 
 > **带上版本号。** `0.1.0` 把 `@deepseek-ai/dsh-storage-domain` 声明成了普通依赖，pnpm 会给插件装第二份，服务和宿主对不上、插件挂不住（全部 `pending`）。0.1.1 改成 `peerDependencies` 已修复。
@@ -343,8 +343,8 @@ agent 会调 `download_enqueue` 两次拿到 `J#10` / `J#11`，然后 `download_
 | `0.3.x` | v1.2 | 队列去重 / 镜像自证同源 | 已发布 |
 | `0.4.x` | v1.3 | 自定义请求头（`Referer` / `Cookie` / `User-Agent`）：每次尝试都带，入队时校验，输出只列名字 | 已发布 |
 | `0.4.1` | 补丁 | 没装 aria2 从"静默变慢"改成"明确警告 + 安装命令"；`download_status` 能看出走的哪条通道 | 已发布 |
-| `0.5.x` | v2 第一段 | 自研分段引擎接管传输 / aria2 降为懒启动兜底 / 每 host 并发预算 / 续传门 / 源归因 | 已发布（`0.9.23`） |
-| `0.6.x` | v2 第二段 | 代理（配置 + env + `NO_PROXY`）/ 崩塌检测 20% 与 60% 两档 / 重连不烧重试次数 | 已发布（`0.9.23`） |
+| `0.5.x` | v2 第一段 | 自研分段引擎接管传输 / aria2 降为懒启动兜底 / 每 host 并发预算 / 续传门 / 源归因 | 已发布（`0.9.24`） |
+| `0.6.x` | v2 第二段 | 代理（配置 + env + `NO_PROXY`）/ 崩塌检测 20% 与 60% 两档 / 重连不烧重试次数 | 已发布（`0.9.24`） |
 | `1.0.0` | v2 | 种子与磁力 | 开发中 |
 | `1.1.x` | v3 | 用户面板 + 操作回传 agent | 计划 |
 
