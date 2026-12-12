@@ -59,12 +59,12 @@ That star burst is worth being explicit about: **installs kept arriving after th
 Settings → Plugins → Install a third-party plugin → Add plugin
 ```
 
-Type **`dsh-dl-server@0.10.1`**, confirm, then **restart DSH once**.
+Type **`dsh-dl-server@0.10.2`**, confirm, then **restart DSH once**.
 
 ### From the command line
 
 ```sh
-dsh plugin add dsh-dl-server@0.10.1
+dsh plugin add dsh-dl-server@0.10.2
 ```
 
 > **Pin the version.** `0.1.0` declared `@deepseek-ai/dsh-storage-domain` as a regular dependency, so pnpm installed a second copy inside the plugin; the injected service then no longer matched the host and the plugin never mounted (every service stayed `pending`). `0.1.1` moves it to `peerDependencies`.
