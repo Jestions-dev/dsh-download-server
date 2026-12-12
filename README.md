@@ -44,7 +44,7 @@ That star burst is worth being explicit about: **installs kept arriving after th
 
 > **v2 is in progress — see [New in 0.5.x](#new-in-05x) and [New in 0.6 – 0.9](#new-in-06--09).**
 > The transport layer was replaced by DLS's own segmented engine; aria2 is now an optional,
-> lazily started fallback. Still missing from v2: torrents and a human-facing UI.
+> lazily started fallback. Still missing: a human-facing UI (v3).
 >
 > The frozen scope is in [SPEC-v2.md](SPEC-v2.md); the engine's invariants and error
 > handling are in [lib/engine/README.md](lib/engine/README.md).

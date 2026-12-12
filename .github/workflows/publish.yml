@@ -39,6 +39,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # On a manual dispatch the input decides what gets published. Without
+          # this, starting the run from main and typing an older tag published
+          # main's content under that tag (audit 2026-12-12, issue #8 H7).
+          ref: ${{ inputs.tag || github.ref }}
 
       - uses: actions/setup-node@v4
         with:
@@ -79,7 +84,17 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "$tag = v$version"
+          if ! git rev-parse --verify --quiet "${tag}^{commit}" >/dev/null; then
+            echo "::error::tag $tag does not exist in this checkout"
+            exit 1
+          fi
+          head="$(git rev-parse HEAD)"
+          tagged="$(git rev-parse "${tag}^{commit}")"
+          if [ "$head" != "$tagged" ]; then
+            echo "::error::HEAD ($head) is not $tag ($tagged) — refusing to publish one commit under another tag"
+            exit 1
+          fi
+          echo "$tag = v$version (HEAD $head)"
 
       - name: Test
         run: npm test
@@ -99,6 +114,20 @@ jobs:
       - name: Publish
         if: steps.published.outputs.exists == 'false'
         run: npm publish --provenance --access public
+
+      - name: Registry has this version
+        run: |
+          version="${{ steps.tag.outputs.version }}"
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            if npm view "dsh-dl-server@$version" version --registry https://registry.npmjs.org >/dev/null 2>&1; then
+              echo "dsh-dl-server@$version is on the registry"
+              exit 0
+            fi
+            echo "not visible yet (attempt $attempt/10); waiting 30 s"
+            sleep 30
+          done
+          echo "::error::dsh-dl-server@$version is not on the registry after five minutes"
+          exit 1
 
       # 三个附件：版本化 tgz、常青别名、引擎单独一份。
       # 常青别名是给**链接**用的 —— `latest/download/` 只解析 latest，文件名照字面取，
