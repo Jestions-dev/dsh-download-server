@@ -431,6 +431,19 @@ agent 会调 `download_enqueue` 两次拿到 `J#10` / `J#11`，然后 `download_
 
 **升级时不用换算**：装最新版就行，`dsh plugin add dsh-dl-server` 永远指向当下最新。
 
+## 致谢
+
+bug 是最便宜的一种文档 —— 前提是报告足够具体。所以：
+
+- **[@GT66691](https://github.com/GT66691)** —— 报告了在开着中间人代理的机器上「所有 HTTPS 任务
+  全挂」（issue [#10](https://github.com/Jestions-dev/dsh-download-server/issues/10)）。那份报告带
+  复现矩阵、确切的 TLS 报错、以及让修法变得没有悬念的数据：Windows 信哪些根、Node 不信哪些、
+  为什么单独塞 `NODE_EXTRA_CA_CERTS` 不成立。一条报告把「有些机器 TLS 有毛病」变成了带回归测试的
+  修复，现在它只是 README 里的一段，而不是一串客服对话。
+
+发现问题就[开个 issue](https://github.com/Jestions-dev/dsh-download-server/issues)，写清跑了什么、
+发生了什么、期望是什么 —— 这三样就够动手了。
+
 ## 许可
 
 MIT

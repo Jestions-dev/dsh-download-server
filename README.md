@@ -490,6 +490,21 @@ The roadmap names product stages (`v1`, `v1.1`, `v1.2`, `v1.3`, `v2`); npm versi
 
 **You never have to do the conversion yourself** — install the latest and you get the newest milestone.
 
+## Thanks
+
+Bugs are the cheapest form of documentation, when the report is good. In that spirit:
+
+- **[@GT66691](https://github.com/GT66691)** — reported that DLS failed every HTTPS job on a
+  machine running an inspecting proxy (issue
+  [#10](https://github.com/Jestions-dev/dsh-download-server/issues/10)). The report came with a
+  reproduction matrix, the exact TLS error, and the measurements that made the fix obvious: which
+  roots Windows trusted, which ones Node did not, and why `NODE_EXTRA_CA_CERTS` on its own could
+  not work. That single report turned "some machines have TLS trouble" into a fix with a regression
+  test, and it is now a paragraph in the README instead of a support thread.
+
+If you find something, [open an issue](https://github.com/Jestions-dev/dsh-download-server/issues)
+with what you ran, what happened, and what you expected. That is enough to act on.
+
 ## License
 
 MIT
