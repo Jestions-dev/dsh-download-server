@@ -103,6 +103,10 @@ async function main() {
   //     不复制过去的话，发出去的引擎包一 import 就 ERR_MODULE_NOT_FOUND。
   await fs.mkdir(path.join(STAGE, 'lib'), { recursive: true })
   await fs.copyFile(path.join(REPO, 'lib', 'http.js'), path.join(STAGE, 'lib', 'http.js'))
+  // 1c) lib/ca.js —— open.js 通过 `../ca.js` 合并系统根证书。同样的理由：
+  //     漏了它，引擎包里的每个测试都会在 import 阶段就 ERR_MODULE_NOT_FOUND
+  //     （2026-12-13 的 0.10.3 发布就是这么红的）。
+  await fs.copyFile(path.join(REPO, 'lib', 'ca.js'), path.join(STAGE, 'lib', 'ca.js'))
 
   // 2) 测试：只带**引擎自己的**那几组。
   //    engine-gate 与 engine-sources 测的是插件的队列集成（它们 import ../lib/queue.js），
