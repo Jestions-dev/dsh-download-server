@@ -389,6 +389,25 @@ a campus network — a slower line than the table above, which is exactly why th
   slower than its line would suggest. That is the host's rule, not a bug.
 - **A file replaced on the server mid-download is detected**, so you get a restart instead of a
   file that is the right length and the wrong content.
+- **Behind an HTTPS-inspecting proxy, DLS trusts what the machine trusts.** Node validates
+  TLS against the roots compiled into its binary, and a machine running mitmproxy, Fiddler, Charles,
+  Steam++ / Watt Toolkit or a corporate gateway has its own root installed in the OS store instead.
+  DLS merges the OS roots (plus `NODE_EXTRA_CA_CERTS`) with Node's bundled ones and only overrides
+  when the merge actually adds something. Check it two ways:
+
+  ```
+  startup log   trust: 378 CA roots (257 from the system store)
+  status        "trust": { "baseline": 121, "total": 378, "systemAdded": 257 }
+  ```
+
+  The criterion is `systemAdded > 0`, not a specific number: the counts differ per runtime (a
+  standalone Node and the Electron-shipped one bundle different root sets) and duplicates are
+  collapsed. No line at all means Node's own list is already enough.
+  Two cases this cannot fix: a runtime older than Node 22.15, which has no
+  `tls.getCACertificates` at all (startup says so and points at `NODE_EXTRA_CA_CERTS` or
+  `channel: "aria2"`), and a root installed somewhere Node does not read, such as Firefox's own
+  certificate store. Roots added while DSH is running are picked up after a restart.
+
 - **A torrent job needs sources the network allows.** Web seeds (BEP 19 mirrors inside the torrent)
   work over plain HTTPS and need nothing else. Peers need a tracker or the DHT, and many campus /
   office networks allow neither — the job then fails with `bt-no-peers` or `bt-no-source` and says

@@ -344,6 +344,22 @@ agent 会调 `download_enqueue` 两次拿到 `J#10` / `J#11`，然后 `download_
 - **aria2 不在也不掉能力** —— 引擎是默认传输层。aria2 是可选通道（作业上 `channel: "aria2"`，或配置里 `channel: "aria2"`）；机器上没有时要求它会退回引擎并说明，不会让作业失败。
 - **分段不总是更快。** 按 IP 数并发区间的站点会回 `429`，每 host 预算会自动退档，但从这种站点下载出来的速度会低于线路本来的样子。那是站点的规矩，不是 bug。
 - **下载途中被换掉的文件会被发现**，得到的是重下，而不是一个长度对、内容错的文件。
+- **在做了 HTTPS 检查的代理后面，DLS 信这台机器信的东西。** Node 只拿二进制里打包的根证书校验 TLS，
+  而装了 mitmproxy、Fiddler、Charles、Steam++ / Watt Toolkit 或公司网关的机器，它的根在**操作系统**的
+  信任库里。DLS 把系统根（外加 `NODE_EXTRA_CA_CERTS`）与 Node 自带的那份合并，且只在**真的多出证书**
+  时才覆盖。两处都能看：
+
+  ```
+  启动日志   trust: 378 CA roots (257 from the system store)
+  状态输出   "trust": { "baseline": 121, "total": 378, "systemAdded": 257 }
+  ```
+
+  判据是 `systemAdded > 0`，不是一个固定数字：不同运行时自带的根集合不同（独立 node 与 Electron 内
+  置的就不是一份），而且重复项会被去掉。完全没有这一行，说明 Node 自带的已经够用。
+  两种情况救不了：低于 Node 22.15 的运行时没有 `tls.getCACertificates`（启动时会说明，并指向
+  `NODE_EXTRA_CA_CERTS` 或 `channel: "aria2"`）；以及证书装在了 Node 不读的仓库里，比如 Firefox
+  自己的证书库。DSH 运行期间才装的根，重启后生效。
+
 - **种子任务需要网络允许的源。** web seed（种子里的 BEP 19 镜像）走普通 HTTPS，不需要别的；peer 需要
   tracker 或 DHT，而很多校园网/公司网两者都拦 —— 任务会以 `bt-no-peers` / `bt-no-source` 失败并写清试过
   哪条通道，而不是假装在下载。
