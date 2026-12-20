@@ -19,7 +19,7 @@ A persistent download queue for DeepSeek Harness.
   <br />
   <a href="https://www.npmjs.com/package/dsh-dl-server"><img src="https://img.shields.io/npm/v/dsh-dl-server" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/dsh-dl-server"><img src="https://img.shields.io/npm/dt/dsh-dl-server?label=total%20downloads" alt="total downloads" /></a>
-  <a href="https://dshopen.org/zh/plugins/dsh-dl-server/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fdshopen.org%2Fbadge%2Fdsh-dl-server.json" alt="Open Plugin Market" /></a>
+  <a href="https://dshopen.org/zh/plugins/dsh-dl-server/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fdshopen.polang.workers.dev%2Fbadge%2Fdsh-dl-server.json" alt="Open Plugin Market" /></a>
   <a href="https://github.com/Jestions-dev/dsh-download-server/stargazers"><img src="https://img.shields.io/github/stars/Jestions-dev/dsh-download-server" alt="GitHub stars" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/npm/l/dsh-dl-server" alt="license" /></a>
 </p>
