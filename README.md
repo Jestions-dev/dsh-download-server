@@ -294,7 +294,7 @@ download_enqueue  urls=[...]  dest=...  connections=16
 `download_status` gained `segments`, `sources`, `failures`, `lastFailure` and a `quota` block
 showing each host's current budget and any cooldown in progress.
 
-> **v2 is not finished.** Still on the list: torrents and a human-facing UI. Proxy resilience
+> **v2 is not finished.** Torrents landed in 0.10.0; what remains is a human-facing UI (v3). Proxy resilience
 > (a throttling proxy that keeps the connection open while delivering almost nothing) is done — that
 > is what the collapse detector is for. The frozen scope is [SPEC-v2.md](SPEC-v2.md); the engine's
 > own invariants are in [lib/engine/README.md](lib/engine/README.md).

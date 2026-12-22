@@ -263,7 +263,7 @@ download_enqueue  urls=[...]  dest=...  connections=16
 
 `download_status` 多了 `segments`、`sources`、`failures`、`lastFailure`，以及一个 `quota` 块，显示每条 host 当前的预算和正在进行的冷静期。
 
-> **v2 还没做完。** 待办：种子磁力，以及给人类用的 UI。代理韧性（会掐流的代理——连接还开着，但几乎不给字节）已经解决，那正是崩塌检测存在的理由。冻结的范围见 [SPEC-v2.md](SPEC-v2.md)；引擎自己的不变量见 [lib/engine/README.md](lib/engine/README.md)。
+> **v2 还没做完。** 种子磁力已在 0.10.0 落地；剩下的是给人类用的 UI（v3）。代理韧性（会掐流的代理——连接还开着，但几乎不给字节）已经解决，那正是崩塌检测存在的理由。冻结的范围见 [SPEC-v2.md](SPEC-v2.md)；引擎自己的不变量见 [lib/engine/README.md](lib/engine/README.md)。
 
 ## 0.6 – 0.9 新增
 
