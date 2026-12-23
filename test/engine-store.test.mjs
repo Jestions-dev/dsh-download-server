@@ -312,3 +312,38 @@ test('端到端：账本说全下完，磁盘只有一半 → 恢复后必须从
     await fs.rm(dir, { recursive: true, force: true })
   }
 })
+
+// -------------------------------------------------- 写流打开失败 / 背压（#7 H10）
+
+test(
+  'openAppend 等写入流真正打开：打开失败就拒绝，而不是交出一条已死的流',
+  // Windows 上 libuv 允许按目录路径打开写流（fd 有效），这里构造不出「打开失败」。
+  { skip: process.platform === 'win32' ? 'Windows opens a directory path as a file descriptor' : false },
+  async () => {
+  const dir = await scratch()
+  try {
+    const store = new PartStore(dir, 'j1')
+    await store.prepare({ layout: 'v1:1000:1', totalBytes: 1000, count: 1 })
+    await fs.mkdir(store.dir, { recursive: true })
+    // 目标路径是个目录：createWriteStream 打开必然失败（EISDIR）
+    await fs.mkdir(store.partPath(0))
+    await assert.rejects(() => store.openAppend(0, 0, 1000), /EISDIR|illegal operation|directory/i)
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true })
+  }
+  },
+)
+
+test('写流坏掉后 handle.write 会拒绝，而不是永远等一个不会来的 drain', async () => {
+  const dir = await scratch()
+  try {
+    const store = new PartStore(dir, 'j1')
+    await store.prepare({ layout: 'v1:4000:1', totalBytes: 4000, count: 1 })
+    const handle = await store.openAppend(0, 0, 4000)
+    handle.stream.destroy(new Error('injected write failure'))
+    await new Promise((resolve) => setImmediate(resolve))
+    await assert.rejects(() => handle.write(Buffer.alloc(1024 * 1024)), /injected write failure|closed/i)
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true })
+  }
+})

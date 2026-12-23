@@ -421,3 +421,127 @@ test('拿不到总长 → 单流模式，成品仍然正确', async () => {
     await fs.rm(dir, { recursive: true, force: true })
   }
 })
+
+// ------------------------------------------------------- 2026-12-23 审查遗留（#7）
+
+test('#7 H9：续传门没过时绝不先发 probed —— 新 validator 不会在旧分片作废前落盘', async () => {
+  const server = http.createServer((req, res) => {
+    if (req.method === 'HEAD') {
+      res.writeHead(200, { 'content-length': String(BODY.length), etag: '"v2"', 'accept-ranges': 'bytes' })
+      res.end()
+      return
+    }
+    res.writeHead(200, { 'content-length': String(BODY.length) })
+    res.end(BODY)
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const url = `http://127.0.0.1:${server.address().port}/f.bin`
+  const dir = await scratch()
+  const events = []
+  try {
+    await assert.rejects(
+      () =>
+        makeEngine(dir).run({
+          jobKey: 'j1',
+          urls: [url],
+          destPath: path.join(dir, 'out.bin'),
+          segmentCount: 2,
+          expected: { total: BODY.length, etag: '"v1"' },
+          onEvent: (event) => events.push(event),
+        }),
+      (error) => error instanceof EngineError && error.code === 'file-changed',
+    )
+    assert.equal(
+      events.some((event) => event.type === 'probed'),
+      false,
+      '续传门拒绝时不应把新的 (etag v2) validator 交给调用方落盘',
+    )
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true })
+    server.closeAllConnections?.()
+    await new Promise((resolve) => server.close(resolve))
+  }
+})
+
+test('#7 M2：layout 与 part 就在盘上、但 job 还没写过 resume 账本 → 按磁盘长度续传，不从头重下', async () => {
+  const srv = await serve()
+  const dir = await scratch()
+  const out = path.join(dir, 'out.bin')
+  try {
+    const set = SegmentSet.create(BODY.length, 2)
+    const store = new PartStore(dir, 'j1')
+    await store.prepare({ layout: set.layout, totalBytes: BODY.length, count: 2 })
+    // 第一段下了 100 字节，第二段还没开始
+    await fs.writeFile(store.partPath(0), BODY.subarray(0, 100))
+    srv.ranges.length = 0
+
+    const result = await makeEngine(dir).run({
+      jobKey: 'j1',
+      urls: [srv.url],
+      destPath: out,
+      segmentCount: 2,
+      // 故意不给 resume —— 模拟「首次 checkpoint 之前崩掉」
+    })
+
+    const getRanges = srv.ranges.filter((r) => r !== null && r !== 'bytes=0-0')
+    assert.equal(getRanges.length, 2, '只请求两段各自剩下的部分')
+    assert.ok(
+      getRanges.every((r) => !/(^|=)0-/.test(r) || r.startsWith(`bytes=${set.plan[1].start}-`)),
+      `不能从头重下：${getRanges.join(' ')}`,
+    )
+    assert.equal(result.resumed, true)
+    assert.ok((await fs.readFile(out)).equals(BODY))
+  } finally {
+    await srv.close()
+    await fs.rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('#7 M3：显式 connections 大于 concurrency 时，worker 数要跟着上去', async () => {
+  const body = Buffer.alloc(16_000, 0x42)
+  let active = 0
+  let peak = 0
+  const server = http.createServer((req, res) => {
+    if (req.method === 'HEAD') {
+      res.writeHead(200, { 'content-length': String(body.length), 'accept-ranges': 'bytes' })
+      res.end()
+      return
+    }
+    const matched = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? '')
+    if (!matched) {
+      res.writeHead(200, { 'content-length': String(body.length) })
+      res.end(body)
+      return
+    }
+    active += 1
+    peak = Math.max(peak, active)
+    const start = Number(matched[1])
+    const end = Math.min(Number(matched[2]), body.length - 1)
+    const slice = body.subarray(start, end + 1)
+    setTimeout(() => {
+      active -= 1
+      res.writeHead(206, {
+        'content-range': `bytes ${start}-${end}/${body.length}`,
+        'content-length': String(slice.length),
+      })
+      res.end(slice)
+    }, 40)
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const url = `http://127.0.0.1:${server.address().port}/f.bin`
+  const dir = await scratch()
+  try {
+    const engine = new Engine({ root: dir, concurrency: 4, log: () => {} })
+    await engine.run({
+      jobKey: 'j1',
+      urls: [url],
+      destPath: path.join(dir, 'out.bin'),
+      segmentCount: 16,
+    })
+    assert.ok(peak > 4, `concurrency=4 但显式要了 16 条 → 峰值并发应该 > 4，实际 ${peak}`)
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true })
+    server.closeAllConnections?.()
+    await new Promise((resolve) => server.close(resolve))
+  }
+})

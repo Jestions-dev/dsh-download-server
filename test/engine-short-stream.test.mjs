@@ -118,3 +118,55 @@ test('服务器一直不给余下的字节时报错，不交付截断文件', as
     await new Promise((r) => server.close(r))
   }
 })
+
+// ------------------------------------------------------- 2026-12-23 审查遗留（#7）
+
+test('#7 H13：单流兜底遇到摘要不符要原样上抛 content-mismatch，不能包成 stream-failed', async () => {
+  const srv = await partialServer()
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-short3-'))
+  const dest = path.join(dir, 'f.bin')
+  try {
+    const engine = new Engine({ root: dir, concurrency: 2, log: () => {} })
+    await assert.rejects(
+      () =>
+        engine.run({
+          jobKey: 'k',
+          urls: [srv.url],
+          destPath: dest,
+          segmentCount: 2,
+          expectSha256: '0'.repeat(64),
+        }),
+      (error) => error?.code === 'content-mismatch',
+    )
+    await assert.rejects(() => fs.readFile(dest), /ENOENT/)
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true })
+    await srv.close()
+  }
+})
+
+test('#7 M1：单流兜底也要走 HostQuota（acquire → release → onOk）', async () => {
+  const srv = await partialServer()
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-short4-'))
+  const calls = []
+  const quota = {
+    acquire: async (host) => {
+      calls.push(`acquire:${host}`)
+      return () => calls.push(`release:${host}`)
+    },
+    ensureLimit: () => {},
+    onOk: (host) => calls.push(`ok:${host}`),
+    onLimited: (host) => calls.push(`limited:${host}`),
+  }
+  try {
+    const engine = new Engine({ root: dir, concurrency: 2, log: () => {}, quota })
+    await engine.run({ jobKey: 'k', urls: [srv.url], destPath: path.join(dir, 'f.bin') })
+    const host = new URL(srv.url).hostname
+    assert.ok(calls.includes(`acquire:${host}`), 'before the single-stream transfer')
+    assert.ok(calls.includes(`release:${host}`), 'after it')
+    assert.ok(calls.includes(`ok:${host}`), 'success is reported back to the quota')
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true })
+    await srv.close()
+  }
+})
