@@ -441,6 +441,12 @@ bug 是最便宜的一种文档 —— 前提是报告足够具体。所以：
   为什么单独塞 `NODE_EXTRA_CA_CERTS` 不成立。一条报告把「有些机器 TLS 有毛病」变成了带回归测试的
   修复，现在它只是 README 里的一段，而不是一串客服对话。
 
+- **[开源真探 / toolprocc](https://github.com/toolprocc)** —— 在限速环境里实测了 DLS 的分段引擎
+  （8 段、下到 78% 杀进程、续传只补缺口、拼完校验哈希），并做了一个独立的[社区 Web 界面](https://github.com/toolprocc/dls-download-ui)：
+  电脑 / 手机双端，[在线演示](https://www.toolpro.cc/tool/dls-downloader)，直接调用 `lib/engine`。
+  它不是本仓库的 fork，也不改引擎；官方的用户界面仍在 v3 路线图里。视频见
+  [Bilibili](https://www.bilibili.com/video/BV1MXSYzSEQ9)。
+
 发现问题就[开个 issue](https://github.com/Jestions-dev/dsh-download-server/issues)，写清跑了什么、
 发生了什么、期望是什么 —— 这三样就够动手了。
 

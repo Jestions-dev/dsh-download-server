@@ -502,6 +502,14 @@ Bugs are the cheapest form of documentation, when the report is good. In that sp
   not work. That single report turned "some machines have TLS trouble" into a fix with a regression
   test, and it is now a paragraph in the README instead of a support thread.
 
+- **[开源真探 / toolprocc](https://github.com/toolprocc)** — took DLS's own segmented engine through a
+  throttled-server test (8 ranges, a kill at 78%, a resume that only fetched the missing pieces) and
+  then built an independent [community web UI](https://github.com/toolprocc/dls-download-ui) —
+  desktop and mobile, [live demo](https://www.toolpro.cc/tool/dls-downloader) — that drives
+  `lib/engine` directly. It is not a fork of this repository and does not modify the engine; the
+  official human-facing UI is still on the v3 roadmap. Video:
+  [Bilibili](https://www.bilibili.com/video/BV1MXSYzSEQ9).
+
 If you find something, [open an issue](https://github.com/Jestions-dev/dsh-download-server/issues)
 with what you ran, what happened, and what you expected. That is enough to act on.
 
