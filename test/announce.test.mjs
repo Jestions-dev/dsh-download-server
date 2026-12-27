@@ -56,8 +56,12 @@ test('登记的 section 有一句常驻提示，名字和顺序都对', () => {
 
   const text = captured.section.text()
   assert.match(text, /download_enqueue/)
-  assert.match(text, /prefer/i)
+  assert.match(text, /first for any size/i)
+  assert.match(text, /small files and single-connection/i)
+  assert.match(text, /Do not pre-probe/i)
+  assert.match(text, /yields when the user sends new input/i)
   assert.match(text, /download_wait/)
+  assert.doesNotMatch(text, /For large or slow downloads/i)
   assert.ok(text.split('\n').length === 1, '没任务时只该有一行，成本要低')
 })
 

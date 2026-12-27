@@ -69,6 +69,11 @@ test('domain: every field the queue writes survives a schema parse', () => {
   assert.deepEqual(parsed.partsDir, 'D:/out/.dls-parts/j7')
 })
 
+test('domain: an explicit auto channel is valid and survives a schema parse', () => {
+  const parsed = JobRecordSchema.parse({ ...fullRecord(), channel: 'auto' })
+  assert.equal(parsed.channel, 'auto')
+})
+
 test('domain: a permission-paused record is valid, not "corrupt"', () => {
   // 'sandbox' was missing from the enum, so the record failed validation on the
   // next open and was backed up and skipped — the job disappeared from the queue.

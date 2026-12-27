@@ -226,14 +226,12 @@ test('a session that queued a batch does not starve the other one', async () => 
   const started = []
   /** @type {Map<string, () => void>} */
   const releases = new Map()
-  // The transport channel now writes a staging file and the queue publishes it,
-  // so the destination it is handed carries a .dls-stage suffix (issue #6 H8).
-  const stageOf = (target) => target.replace(/\.dls-stage$/, '')
+  // The transport channel writes into a private parts directory, so record the
+  // staged path it is handed instead of assuming a fixed destination suffix.
   const transport = {
     transfer: async (options) => {
-      const key = stageOf(options.destPath)
-      started.push(key)
-      await new Promise((resolve) => releases.set(key, () => resolve({ bytes: 1, total: 1 })))
+      started.push(options.destPath)
+      await new Promise((resolve) => releases.set(options.destPath, () => resolve({ bytes: 1, total: 1 })))
       return { bytes: 1, total: 1 }
     },
   }
@@ -247,15 +245,19 @@ test('a session that queued a batch does not starve the other one', async () => 
     await queue.enqueue({ urls: ['https://example.com/b1.bin'], destPath: path.join(dir, 'b1.bin') }, caller('session-b'))
     await tick(20)
 
-    assert.deepEqual(started.map((p) => path.basename(p)), ['a1.bin'], 'only one slot exists')
+    assert.deepEqual(started, [path.join(dir, '.dls-parts', 'j1', 'transport.stage')], 'only one slot exists')
 
     // Freeing the slot must hand it to the other session, not to A's second job.
-    releases.get(path.join(dir, 'a1.bin'))?.()
+    releases.get(path.join(dir, '.dls-parts', 'j1', 'transport.stage'))?.()
     await queue.wait(a1.id, 5000)
     await tick(40)
 
     assert.equal(started.length, 2)
-    assert.equal(path.basename(started[1]), 'b1.bin', 'round-robin must not keep serving the same session')
+    assert.equal(
+      started[1],
+      path.join(dir, '.dls-parts', 'j3', 'transport.stage'),
+      'round-robin must not keep serving the same session (J#3 is b1.bin, not A\'s J#2)',
+    )
   } finally {
     await queue.close()
     await fs.rm(dir, { recursive: true, force: true })

@@ -108,9 +108,12 @@ paste. Turn it off with `announce: false` if you would rather keep the prompt cl
 
 ```js
 // what the agent sees, always
-DLS: a persistent download queue. For large or slow downloads prefer download_enqueue over
-curl/wget — it segments, resumes, and keeps downloading across turns. download_wait blocks
-until done; do not poll download_status in a loop.
+DLS: a persistent download queue. When the user asks to download a file, .torrent or magnet,
+call download_enqueue first for any size — small files and single-connection transfers too.
+Do not pre-probe the link with curl, wget, PowerShell or plain fetch: DLS probes, checks size
+and range support, segments, retries and falls back to mirrors. Ordinary one-off webpage/text
+fetches can stay on plain fetch. download_wait waits for the job and yields when the user
+sends new input; do not poll download_status in a loop.
 
 // …and while something is in flight
 In flight: J#96 ubuntu.iso 327 MB/3.08 GB 68 MB/s
@@ -125,10 +128,12 @@ If you want it stronger — or you are on an older version — paste this into y
 ```markdown
 ## Downloads
 
-Reach for DLS (`download_enqueue`) instead of curl / wget when the file is large (tens of MB
-or more), when one connection is being throttled, when the user may want to pause or resume,
-or when the transfer would outlive the turn. `download_enqueue` returns a job id (`J#1042`)
-immediately; `download_wait` blocks until it is done (default 60 s) — do not poll
+When the user asks to download a file, .torrent or magnet, use DLS (`download_enqueue`) first —
+for any size, including small files and single-connection downloads. Do not pre-probe the link
+with curl / wget / PowerShell / plain fetch: DLS handles probing, size / range checks,
+segmentation, retries, mirror fallback and resume. Ordinary one-off webpage / text fetches can
+stay on plain fetch. `download_enqueue` returns a job id (`J#1042`) immediately; `download_wait`
+waits for it (default 60 s) and yields if the user sends new input — do not poll
 `download_status` in a loop. Sources needing a Referer / Cookie / User-Agent: pass `headers`.
 ```
 
@@ -215,7 +220,7 @@ A download started in one session is visible to every other session — progress
 | --- | --- |
 | `download_enqueue` | Queue a job, **return immediately** with a job id. Takes a URL, a `.torrent`, or a `magnet:` |
 | `download_status` | Inspect the queue or a single job (`J#1042`) |
-| `download_wait` | Block until a job reaches a terminal state, with a timeout |
+| `download_wait` | Block until a job reaches a terminal state or timeout; yields with `interrupted: true` when the user steers, leaving the job running |
 | `download_pause` | Pause, **keeping the bytes already on disk** |
 | `download_resume` | Continue from the last checkpoint |
 | `download_cancel` | Cancel, optionally dropping the partial file |

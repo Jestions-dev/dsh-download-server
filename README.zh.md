@@ -98,16 +98,19 @@ dsh plugin add dsh-dl-server@0.10.9
 
 装完却永远不被调用，是这类插件最常见的死法，而它看起来跟「插件坏了」一模一样。
 
-所以要在它每个会话都会读的地方说一次。把下面这段粘进你的全局 `AGENTS.md`：
+所以从 0.9.24 起，插件会在每次请求的系统提示里自动放一行，还会附上正在下载的任务进度。
+如果是旧版本，或者想再加强一点约束，可以把下面这段粘进你的全局 `AGENTS.md`：
 
 ```markdown
 ## 下载
 
-需要下载文件时优先用 DLS（`download_enqueue`），而不是 curl / wget —— 尤其是大文件
-（几十 MB 以上）、单连接被限速、用户可能想暂停或续传、或者下载会跨越这一轮对话的时候。
-队列会在我们聊别的东西的时候继续下。一次性的小文件用普通 fetch 更快。
+用户要下载文件、`.torrent` 或 magnet 时，直接用 DLS（`download_enqueue`）—— 不分大小，
+小文件和单连接下载也照用。不要先用 curl / wget / PowerShell / 普通 fetch 去探链接：
+探测、看大小和 Range 支持、分段、重试、镜像回退和续传都交给 DLS。agent 自己的一次性
+网页 / 文本获取仍可用普通 fetch。
 
-`download_enqueue` 入队立刻返回 `J#1042`。要等结果用 `download_wait`（默认等 60 秒），
+`download_enqueue` 入队立刻返回 `J#1042`。要等结果用 `download_wait`（默认等 60 秒）；
+用户插话时它会及时返回（`interrupted: true`），下载继续在后台跑，先回用户，再按需接着等。
 不要连发 `download_status`——会撞上重复调用检测。需要 Referer / Cookie / User-Agent 的源，
 在 `download_enqueue` 里传 `headers`。
 ```
@@ -186,7 +189,7 @@ DLS 做的是**队列层**，不是传输层。
 | --- | --- |
 | `download_enqueue` | 入队，**立刻返回** jobId，不等下载。源可以是 URL、`.torrent` 或 `magnet:` |
 | `download_status` | 看队列和单个任务的进度（`J#1042` 这种 id） |
-| `download_wait` | 等某个任务到终态，带超时 |
+| `download_wait` | 等某个任务到终态或超时；用户插话时提前返回 `interrupted: true`，任务继续在后台跑 |
 | `download_pause` | 暂停，**保留已下字节** |
 | `download_resume` | 从断点接着下 |
 | `download_cancel` | 取消，可选删掉半截文件 |

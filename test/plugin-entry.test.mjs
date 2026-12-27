@@ -93,12 +93,10 @@ test('经 apply() 注册的入队工具，在工作区内能过授权检查', as
       await new Promise((resolve) => setTimeout(resolve, 100))
     }
     assert.ok(view, '应当能读到任务状态')
+    assert.equal(view.state, 'failed', `入口接线后应当走到网络失败终态：${JSON.stringify(view)}`)
     const lastError = String(view.lastError ?? '')
-    assert.doesNotMatch(
-      lastError,
-      /is not defined|is not a function/,
-      `失败原因里出现了未定义标识符 —— 入口漏了 import：${lastError}`,
-    )
+    assert.ok(lastError.length > 0, 'the failed job must explain the network failure')
+    assert.doesNotMatch(lastError, /is not defined|is not a function/, `入口漏了 import：${lastError}`)
   } finally {
     await fs.rm(dir, { recursive: true, force: true })
   }
@@ -148,11 +146,10 @@ test('会话晚一点才加载时，任务等它而不是直接暂停', async ()
       await new Promise((resolve) => setTimeout(resolve, 100))
     }
     assert.ok(view, '应当能读到状态')
-    assert.doesNotMatch(
-      String(view.lastError ?? ''),
-      /sandbox-context-unavailable/,
-      `不该因为会话晚到就判权限缺失：${view.lastError}`,
-    )
+    assert.equal(view.state, 'failed', `应当通过网络失败终态，而不是卡住或权限暂停：${JSON.stringify(view)}`)
+    const lastError = String(view.lastError ?? '')
+    assert.ok(lastError.length > 0, 'the failed job must explain why it failed')
+    assert.doesNotMatch(lastError, /sandbox-context-unavailable/, `不该因为会话晚到就判权限缺失：${lastError}`)
   } finally {
     await fs.rm(dir, { recursive: true, force: true })
   }

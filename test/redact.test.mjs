@@ -57,7 +57,6 @@ function memoryDomain() {
 
 test('status: the view never shows the credential the job is downloading with', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-redact-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
 
   const queue = new Queue({
     domain: memoryDomain(),
@@ -65,7 +64,11 @@ test('status: the view never shows the credential the job is downloading with', 
     config: { maxConcurrentJobs: 1, connectionsPerJob: 1, speedLimitKbps: 0, checkpointSeconds: 999, autoResumeOnHostRestart: false },
     log: () => {},
   })
-  t.after(() => queue.close())
+  t.after(async () => {
+    // Let the in-flight job settle before Windows removes the directory it writes into.
+    await queue.close()
+    await fs.rm(dir, { recursive: true, force: true })
+  })
 
   const secret = 'https://cdn.example.com/f.bin?X-Amz-Signature=SUPERSECRET&Expires=1'
   const job = await queue.enqueue({ urls: [secret], destPath: path.join(dir, 'f.bin') }, { workspace: 'w', session: 's' })

@@ -27,6 +27,14 @@ function memoryDomain(seed = [], nextSeq = 1) {
   }
 }
 
+/** Stay in flight so assertions can inspect the adopted state before completion. */
+function hangingTransfer() {
+  return (spec) =>
+    new Promise((_resolve, reject) => {
+      spec.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true })
+    })
+}
+
 /** 摆一个 failed 记录 + 一份可接管的分片目录。 */
 async function seedFailedJob({ dir, destPath, total, count, sha, written }) {
   const set = SegmentSet.create(total, count)
@@ -76,24 +84,32 @@ test('同 dest + 同摘要：目录被改名成新 jobKey，进度接上', async
     const domain = memoryDomain([[record.id, record]], 2)
     const queue = new Queue({
       domain,
-      transport: { transfer: async () => ({ bytes: total, total }) },
+      transport: { transfer: hangingTransfer() },
       config: { maxConcurrentJobs: 1, connectionsPerJob: count, speedLimitKbps: 0, checkpointSeconds: 999 },
       log: () => {},
     })
 
-    const job = await queue.enqueue({ urls: ['http://127.0.0.1:1/file.bin'], destPath: dest, expectSha256: sha, connections: count }, { workspace: 'w', session: 's1' })
-    assert.equal(job.deduped, undefined)
-    // 等它跑到接管那一步
-    for (let i = 0; i < 100; i += 1) {
-      const view = queue.get(job.id)
-      if (view?.bytesCheckpoint > 0 || ['completed', 'failed', 'paused'].includes(view?.state)) break
-      await new Promise((r) => setTimeout(r, 20))
-    }
+    try {
+      const job = await queue.enqueue({ urls: ['http://example.test/file.bin'], destPath: dest, expectSha256: sha, connections: count }, { workspace: 'w', session: 's1' })
+      assert.equal(job.deduped, undefined)
+      // 等它跑到接管那一步。bytesCheckpoint 不是视图字段；bytesDone / segments 才是可观察的进度。
+      let view
+      for (let i = 0; i < 100; i += 1) {
+        view = queue.get(job.id)
+        if (view?.bytesDone > 0 || ['completed', 'failed', 'paused'].includes(view?.state)) break
+        await new Promise((r) => setTimeout(r, 20))
+      }
+      assert.equal(view.bytesDone, 2560, '接管后视图应当直接显示旧任务的进度')
+      assert.deepEqual(view.segments, [1024, 1024, 512, 0])
 
-    const partsRoot = path.join(path.dirname(dest), '.dls-parts')
-    const entries = await fs.readdir(partsRoot).catch(() => [])
-    // 旧目录应当已经不在（被改名或清掉），新任务目录存在说明接管发生了
-    assert.ok(entries.includes('j2') || entries.some((name) => name !== 'j1'), `接管后应当有新任务的目录，实际：${entries.join(',')}`)
+      const partsRoot = path.join(path.dirname(dest), '.dls-parts')
+      const entries = await fs.readdir(partsRoot).catch(() => [])
+      // 旧目录应当已经不在（被改名或清掉），新任务目录存在说明接管发生了
+      assert.ok(entries.includes('j2'), `接管后应当有新任务的目录，实际：${entries.join(',')}`)
+      assert.equal(entries.includes('j1'), false, '旧目录应当已经改名给新任务')
+    } finally {
+      await queue.close()
+    }
   } finally {
     await fs.rm(dir, { recursive: true, force: true })
   }
@@ -112,19 +128,26 @@ test('有新摘要但旧任务没有共享 URL 且摘要不同：不接管', asy
     const domain = memoryDomain([[record.id, record]], 2)
     const queue = new Queue({
       domain,
-      transport: { transfer: async () => ({ bytes: total, total }) },
+      transport: { transfer: hangingTransfer() },
       config: { maxConcurrentJobs: 1, connectionsPerJob: count, speedLimitKbps: 0, checkpointSeconds: 999 },
       log: () => {},
     })
-    const job = await queue.enqueue(
-      { urls: ['http://127.0.0.1:1/file.bin'], destPath: dest, expectSha256: 'e'.repeat(64), connections: count },
-      { workspace: 'w', session: 's1' },
-    )
-    await new Promise((r) => setTimeout(r, 200))
-    const partsRoot = path.join(path.dirname(dest), '.dls-parts')
-    const entries = await fs.readdir(partsRoot).catch(() => [])
-    assert.ok(entries.includes('j1'), '旧目录应当原样留着（不接管就不动它）')
-    assert.ok(!(queue.get(job.id)?.bytesCheckpoint > 0), '不接管就不该有继承的进度')
+    try {
+      const job = await queue.enqueue(
+        { urls: ['http://example.test/file.bin'], destPath: dest, expectSha256: 'e'.repeat(64), connections: count },
+        { workspace: 'w', session: 's1' },
+      )
+      await new Promise((r) => setTimeout(r, 200))
+      const view = queue.get(job.id)
+      assert.equal(view.bytesDone, 0, '不接管就不该有继承的进度')
+      assert.equal(view.segments, undefined, '没有接管时不应带着旧任务的段账本')
+      assert.equal(domain._table.get('j2')?.adoptFrom, undefined, '没有符合条件的候选就不该登记接管')
+      const partsRoot = path.join(path.dirname(dest), '.dls-parts')
+      const entries = await fs.readdir(partsRoot).catch(() => [])
+      assert.ok(entries.includes('j1'), '旧目录应当原样留着（不接管就不动它）')
+    } finally {
+      await queue.close()
+    }
   } finally {
     await fs.rm(dir, { recursive: true, force: true })
   }

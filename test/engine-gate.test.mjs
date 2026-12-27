@@ -12,6 +12,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { Engine, normalizeEtag, probeSource, sameSource } from '../lib/engine/index.js'
+import { SegmentSet } from '../lib/engine/segments.js'
 import { Queue } from '../lib/queue.js'
 
 const scratch = () => fs.mkdtemp(path.join(os.tmpdir(), 'dls-gate-'))
@@ -182,9 +183,40 @@ test('端到端：队列遇到 file-changed 会清掉 part 从零重下，而不
   const srv = await flipServer()
   const dir = await scratch()
   const out = path.join(dir, 'out.bin')
+  const total = 64 * 1024
+  const count = 2
+  const set = SegmentSet.create(total, count)
+  const partsDir = path.join(dir, '.dls-parts', 'j1')
   try {
+    await fs.mkdir(partsDir, { recursive: true })
+    await fs.writeFile(
+      path.join(partsDir, 'layout.json'),
+      JSON.stringify({ layout: set.layout, totalBytes: total, count }),
+    )
+    await fs.writeFile(path.join(partsDir, '0000.part'), Buffer.alloc(1024, 0x41))
+    await fs.writeFile(path.join(partsDir, '0001.part'), Buffer.alloc(0))
     const engine = new Engine({ root: dir, concurrency: 2, log: () => {} })
     const table = new Map()
+    // A resumable job from version 1: validator and old-version parts are
+    // already persisted, exactly the state that makes the resume gate matter.
+    table.set('j1', {
+      id: 'J#1',
+      seq: 1,
+      ownerWorkspace: 'w',
+      ownerSession: 's1',
+      urls: [srv.url],
+      destPath: out,
+      state: 'paused',
+      pauseReason: 'user',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      bytesTotal: total,
+      bytesCheckpoint: 1024,
+      attempts: 0,
+      validator: { total, etag: '"v1"' },
+      progress: { parts: [1024, 0] },
+      connections: count,
+    })
     const domain = {
       table: () => ({
         entries: () => table.entries(),
@@ -210,33 +242,25 @@ test('端到端：队列遇到 file-changed 会清掉 part 从零重下，而不
     })
     await queue.recover()
 
-    const job = await queue.enqueue({ urls: [srv.url], destPath: out, connections: 2 }, { workspace: 'w', session: 's1' })
-    const deadline = Date.now() + 20000
+    srv.flip()
+    await queue.resume('J#1', { workspace: 'w', session: 's1' })
+    const deadline = Date.now() + 20_000
     let view
     for (;;) {
-      view = queue.get(job.id)
+      view = queue.get('J#1')
       if (['completed', 'failed', 'canceled'].includes(view.state) || Date.now() > deadline) break
       await new Promise((r) => setTimeout(r, 20))
     }
-    assert.equal(view.state, 'completed')
-
-    // 记录里应当留着这次的校验值
+    assert.equal(view.state, 'completed', JSON.stringify(view))
+    // Version 1 started with 0x41 bytes. The result must be all 0x42: if the
+    // queue only reported file-changed without dropping the old parts, the
+    // second attempt would splice them with version 2 and finish corrupt.
+    const delivered = await fs.readFile(out)
+    assert.equal(delivered.length, total)
+    assert.ok(delivered.equals(Buffer.alloc(total, 0x42)), 'the retry must download version 2 from zero')
     const record = table.get('j1')
-    assert.equal(record.validator?.etag, '"v1"')
-
-    // 远端换掉；下一次运行必须发现并重来，而不是接着旧断点
-    srv.flip()
-    const again = await engine.run({
-      jobKey: 'g2',
-      urls: [srv.url],
-      destPath: path.join(dir, 'out2.bin'),
-      segmentCount: 2,
-      expected: record.validator,
-    }).then(
-      () => 'completed',
-      (error) => error.code,
-    )
-    assert.equal(again, 'file-changed')
+    assert.equal(record.validator?.etag, '"v2"')
+    assert.equal(record.attempts, 0, 'a changed remote is not counted as a failed attempt')
 
     await queue.close()
   } finally {

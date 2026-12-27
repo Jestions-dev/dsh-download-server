@@ -138,3 +138,39 @@ test('要了 aria2 但机器上没有，退回引擎而不是失败', async () =
     await fs.rm(dir, { recursive: true, force: true })
   }
 })
+
+test('显式 channel:"auto" 能覆盖全局 aria2，让这一条作业走自研引擎', async () => {
+  const dir = await scratch()
+  const { queue, calls } = makeQueue({ hasAria2: true, configChannel: 'aria2' })
+  try {
+    const view = await runJob(queue, {
+      dest: path.join(dir, 'e.bin'),
+      extra: { channel: 'auto' },
+    })
+    assert.equal(view.state, 'completed')
+    assert.equal(view.channel, 'auto', 'the explicit override must survive in the record/view')
+    assert.equal(calls.engine, 1, 'channel:"auto" must not fall back to config-level aria2')
+    assert.equal(calls.transport, 0)
+    await queue.close()
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('queue.enqueue 直接调用也拒绝非法 channel，不静默忽略', async () => {
+  const dir = await scratch()
+  const { queue } = makeQueue({ hasAria2: true })
+  try {
+    await assert.rejects(
+      () =>
+        queue.enqueue(
+          { urls: ['https://example.com/f.bin'], destPath: path.join(dir, 'f.bin'), channel: 'curl' },
+          caller('s1'),
+        ),
+      (error) => error.code === 'bad-argument' && /channel/.test(error.message),
+    )
+    await queue.close()
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true })
+  }
+})

@@ -82,22 +82,37 @@ test('单流第一次只拿到一段时，按 Range 补齐整份文件', async (
 })
 
 test('服务器一直不给余下的字节时报错，不交付截断文件', async () => {
+  let servedPartial = false
+  const seenRanges = []
   const server = http.createServer((req, res) => {
     if (req.method === 'HEAD') {
       res.writeHead(405)
       res.end()
       return
     }
-    if (req.headers.range) {
-      // 要余量时直接掐断，什么都不给
-      res.destroy()
+    const range = req.headers.range ?? ''
+    seenRanges.push(range)
+    if (range === 'bytes=0-0') {
+      // Keep the probe's total unknown without rejecting it, so the engine
+      // really takes the single-stream path.
+      res.writeHead(200, { 'content-length': '0' })
+      res.end()
       return
     }
-    res.writeHead(206, {
-      'content-range': `bytes 0-${FIRST - 1}/${SIZE}`,
-      'content-length': String(FIRST),
-    })
-    res.end(BODY.subarray(0, FIRST))
+    if (range.startsWith('bytes=0-') && !servedPartial) {
+      // The first single-stream request reaches the body and receives a short
+      // 206. Earlier this test destroyed it before any bytes were written, so
+      // it could not catch a truncated response being published.
+      servedPartial = true
+      res.writeHead(206, {
+        'content-range': `bytes 0-${FIRST - 1}/${SIZE}`,
+        'content-length': String(FIRST),
+      })
+      res.end(BODY.subarray(0, FIRST))
+      return
+    }
+    // Every follow-up asking for the rest is cut off before it can deliver.
+    res.destroy()
   })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
   const url = `http://127.0.0.1:${server.address().port}/f.bin`
@@ -109,6 +124,11 @@ test('服务器一直不给余下的字节时报错，不交付截断文件', as
     await assert.rejects(
       () => engine.run({ jobKey: 'k', urls: [url], destPath: dest, segmentCount: 2 }),
       (error) => /short-stream|stream failed/i.test(String(error.message)) || error.code === 'stream-failed',
+    )
+    assert.equal(servedPartial, true, 'the first single-stream response must deliver bytes to the engine')
+    assert.ok(
+      seenRanges.some((range) => range.startsWith(`bytes=${FIRST}-`)),
+      `the engine must request the remainder after the short response: ${seenRanges.join(', ')}`,
     )
     // 目标文件不该出现（.part 会被清掉）
     await assert.rejects(() => fs.readFile(dest), /ENOENT/)

@@ -83,17 +83,30 @@ test('权限恢复后 resume 能把同一个任务接着跑完', async () => {
     // 入队就被拒 → 这是预期的拒绝形状，不是任务
     assert.equal(job.code, 'sandbox-path-denied')
 
-    // 换成允许的路径入队，再切走权限、暂停，最后放回权限恢复
+    // 换成允许的路径入队，然后真正切走权限、暂停，最后放回权限恢复
     const inside = path.join(dir, 'y.bin')
     const job2 = await queue.enqueue({ urls: ['https://a.invalid/y'], destPath: inside }, caller)
     await queue.pause(job2.id, caller)
+    mode = 'read-only'
     await queue.resume(job2.id, caller)
+    let view
     for (let i = 0; i < 200; i += 1) {
-      const view = queue.get(job2.id)
+      view = queue.get(job2.id)
       if (view && ['completed', 'failed', 'canceled', 'paused'].includes(view.state)) break
       await new Promise((resolve) => setTimeout(resolve, 20))
     }
-    assert.ok(['completed', 'paused'].includes(queue.get(job2.id).state))
+    assert.equal(view.state, 'paused', `read-only must pause instead of downloading: ${JSON.stringify(view)}`)
+    assert.equal(view.pauseReason, 'sandbox')
+    assert.equal(view.attempts, 0)
+
+    mode = 'workspace-write'
+    await queue.resume(job2.id, caller)
+    for (let i = 0; i < 200; i += 1) {
+      view = queue.get(job2.id)
+      if (view && ['completed', 'failed', 'canceled', 'paused'].includes(view.state)) break
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+    assert.equal(view.state, 'completed', `restored permission should finish the same job: ${JSON.stringify(view)}`)
   } finally {
     await queue.close()
     await fs.rm(dir, { recursive: true, force: true })
