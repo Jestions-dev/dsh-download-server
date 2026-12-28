@@ -58,6 +58,12 @@ test('包名、版本、发布目标都对', () => {
   assert.ok(pkg.engines?.node, '要声明 Node 版本要求')
 })
 
+test('engines.dsh 只设最低版本，不封顶', () => {
+  const range = pkg.engines?.dsh
+  assert.equal(typeof range, 'string', '要声明 engines.dsh')
+  assert.match(range, /^>=0\.2\.1-rc\.1$/, '只允许“最低版本”的范围，别重新加回上限')
+})
+
 test('files 白名单包含运行时必需的东西，且都真的存在', async () => {
   const must = ['lib', 'cordis.patch.yml', 'LICENSE', 'README.md', 'README.zh.md']
   for (const entry of must) {

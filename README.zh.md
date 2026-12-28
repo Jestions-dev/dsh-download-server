@@ -74,7 +74,7 @@ dsh plugin add dsh-dl-server@0.10.10
 > `dsh` 需要先在 PATH 里。桌面版自带的那份在
 > `…\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd`，没加过 PATH 的话用方式一。
 
-**要求 DSH 0.2.1 或以上。**
+**要求 DSH 0.2.1 或以上，不设版本上限。**
 
 **aria2 是可选的，而且现在真的能用。** 分段下载来自 DLS 自己的引擎，什么都不装也能下。如果你装了 aria2、想让某一条作业走它（引擎处理不好某个文件时的逃生舱），给 `download_enqueue` 传 `channel: "aria2"`。守护进程第一次用的时候才启动，其余时间不占端口、不占内存。
 

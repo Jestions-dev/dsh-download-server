@@ -74,7 +74,7 @@ dsh plugin add dsh-dl-server@0.10.10
 > `dsh` must be on your PATH. The desktop build ships one at
 > `…\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd`; if you have never added it, use the UI path.
 
-**Requires DSH 0.2.1-rc.5 or newer.**
+**Requires DSH 0.2.1-rc.5 or newer. There is no upper DSH version cap.**
 
 **aria2 is optional — and genuinely reachable.** Segmented downloads come from DLS's own engine, so
 nothing has to be installed. If you do have aria2 and want one specific job to use it (an escape
