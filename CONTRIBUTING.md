@@ -67,6 +67,14 @@ lib/queue.js 的 recover()          同时处理 running 和 paused(host_restart
 - 改行为的 PR 请带一条能跑通的验证方式（命令输出、文件校验、截图都行）
 - **别在 PR 里改版本号**，发版由维护者做
 
+## Contributors
+
+`CONTRIBUTORS.md` lists the people whose pull requests have been merged,
+starting with the project's author and maintainer. After your pull request is
+merged, add one line there: your GitHub handle, what you contributed, and a
+link to the PR. Issue reports and independent community work stay in the
+README's Thanks section.
+
 ## 别人来提 issue / PR
 
 **格式不限，想怎么写就怎么写。** 空白 issue 是开着的，模板只是参考、字段都不必填 ——
