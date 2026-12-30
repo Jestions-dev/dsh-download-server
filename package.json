@@ -48,7 +48,7 @@
     "url": "https://github.com/Jestions-dev/dsh-download-server/issues"
   },
   "engines": {
-    "node": ">=20",
+    "node": ">=20.18.1",
     "dsh": ">=0.2.1-rc.1"
   },
   "scripts": {
@@ -56,19 +56,8 @@
     "check": "node --check lib/index.js && node --check lib/domain.js && node --check lib/types.js && node --check lib/headers.js"
   },
   "dependencies": {
-    "undici": "^8.14.1",
-    "zod": "^4.4.3"
-  },
-  "peerDependencies": {
-    "@deepseek-ai/dsh-storage-domain": ">=0.2.0-rc.1 <0.3.0-0"
-  },
-  "peerDependenciesMeta": {
-    "@deepseek-ai/dsh-storage-domain": {
-      "optional": true
-    }
-  },
-  "devDependencies": {
-    "@deepseek-ai/dsh-storage-domain": "^0.2.2-rc.1"
+    "undici": "^7.30.5",
+    "zod": ">=3.25.0 <5"
   },
   "dsh": {
     "bundle": {

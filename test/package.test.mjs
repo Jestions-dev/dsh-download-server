@@ -64,6 +64,25 @@ test('engines.dsh 只设最低版本，不封顶', () => {
   assert.match(range, /^>=0\.2\.1-rc\.1$/, '只允许“最低版本”的范围，别重新加回上限')
 })
 
+test('运行时依赖匹配 DSH 宿主，不重复锁死宿主已有的版本', () => {
+  assert.equal(pkg.dependencies?.undici, '^7.30.5', 'undici 跟随 DSH 0.4 的 7.30.x，并保留 Node 20 支持')
+  assert.equal(pkg.dependencies?.zod, '>=3.25.0 <5', 'zod 3.25 和 4.x 都允许')
+  assert.equal(pkg.peerDependencies?.['@deepseek-ai/dsh-storage-domain'], undefined, '旧宿主包不该再作为 peer 依赖')
+  assert.equal(pkg.devDependencies?.['@deepseek-ai/dsh-storage-domain'], undefined, '旧宿主包不该再作为 dev 依赖')
+  assert.equal(pkg.engines?.node, '>=20.18.1', 'Node 下限要覆盖 undici 7 的真实要求')
+})
+
+test('domain 声明函数内置，不依赖宿主已移除的 storage-domain 包', async () => {
+  const source = await fs.readFile(path.join(ROOT, 'lib', 'domain.js'), 'utf8')
+  assert.equal(source.includes('@deepseek-ai/dsh-storage-domain'), false, '源码不应再引用旧宿主包')
+  const { JobDomain, JobRecordSchema } = await import('../lib/domain.js')
+  assert.equal(JobDomain.name, 'dsh_dl_jobs')
+  assert.equal(JobDomain.layout, 'per-record')
+  assert.equal(JobDomain.invalidRecords, 'backup-and-skip')
+  assert.equal(JobDomain.tables.jobs.valueSchema, JobRecordSchema)
+  assert.deepEqual(JobDomain.global.initial, { nextSeq: 1 })
+})
+
 test('files 白名单包含运行时必需的东西，且都真的存在', async () => {
   const must = ['lib', 'cordis.patch.yml', 'LICENSE', 'README.md', 'README.zh.md']
   for (const entry of must) {
