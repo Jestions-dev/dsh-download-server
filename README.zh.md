@@ -121,6 +121,17 @@ dsh plugin add dsh-dl-server@0.10.15
 
 就这么两句。装上不等于会用，告诉他们才算。
 
+---
+
+## 一次下载怎么走
+
+![常驻队列将任务分发至 HTTP 分段传输与 BT 分片校验，检查后交付文件](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/dls-factory.gif)
+
+[查看完整架构图、传输热力图、断点恢复测试与文件交付流程](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/dls-architecture.png)
+
+任务先持久化，再分发到 HTTP 分段下载或 BT 分片校验；检查通过之前不会交付成品。下半部分是
+本地回环实测（HTTP，以及只用本地 web seed 的 BT）、独立的小文件恢复测试和交付流程；它是机制示意，
+不是协议速度对比。
 
 ---
 

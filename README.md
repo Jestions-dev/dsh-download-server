@@ -144,6 +144,17 @@ waits for it (default 60 s) and yields if the user sends new input — do not po
 
 ---
 
+## How it works
+
+![Persistent queue dispatching HTTP ranges and BitTorrent pieces through verification to file delivery](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/dls-factory.gif)
+
+[View the full diagram with local transfer traces, resume tests and file checks](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/dls-architecture.png)
+
+A job is persisted before any bytes move, then dispatched to segmented HTTP downloads or to
+BitTorrent piece verification; nothing is delivered until the checks pass. The lower half replays
+local loopback runs (HTTP, and BitTorrent with a local web seed), a separate small-file resume
+test and the delivery flow. It is a schematic of the mechanism, not a protocol speed comparison.
+
 ---
 
 ## Torrents and magnets
