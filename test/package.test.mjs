@@ -64,12 +64,22 @@ test('engines.dsh 只设最低版本，不封顶', () => {
   assert.match(range, /^>=0\.2\.1-rc\.1$/, '只允许“最低版本”的范围，别重新加回上限')
 })
 
+test('README / CONTRIBUTING 写的最低版本与 engines 一致', async () => {
+  const dshFloor = pkg.engines.dsh.replace(/^>=/, '')
+  const nodeFloor = pkg.engines.node.replace(/^>=/, '')
+  for (const file of ['README.md', 'README.zh.md', 'CONTRIBUTING.md']) {
+    const text = await fs.readFile(path.join(ROOT, file), 'utf8')
+    assert.ok(text.includes(dshFloor), `${file} 应写明 DSH 最低版本 ${dshFloor}`)
+    assert.ok(text.includes(nodeFloor), `${file} 应写明 Node 最低版本 ${nodeFloor}`)
+  }
+})
+
 test('运行时依赖匹配 DSH 宿主，不重复锁死宿主已有的版本', () => {
-  assert.equal(pkg.dependencies?.undici, '^7.30.5', 'undici 跟随 DSH 0.4 的 7.30.x，并保留 Node 20 支持')
+  assert.equal(pkg.dependencies?.undici, '^7.30.5', 'undici 跟随 DSH 0.4 的 7.30.x；8.x 要求 Node ≥22.19')
   assert.equal(pkg.dependencies?.zod, '>=3.25.0 <5', 'zod 3.25 和 4.x 都允许')
   assert.equal(pkg.peerDependencies?.['@deepseek-ai/dsh-storage-domain'], undefined, '旧宿主包不该再作为 peer 依赖')
   assert.equal(pkg.devDependencies?.['@deepseek-ai/dsh-storage-domain'], undefined, '旧宿主包不该再作为 dev 依赖')
-  assert.equal(pkg.engines?.node, '>=20.18.1', 'Node 下限要覆盖 undici 7 的真实要求')
+  assert.equal(pkg.engines?.node, '>=22.15.0', 'Node 下限统一到 22.15：tls.getCACertificates 从这一版才有')
 })
 
 test('domain 声明函数内置，不依赖宿主已移除的 storage-domain 包', async () => {

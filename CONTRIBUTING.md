@@ -5,15 +5,15 @@ Thanks for looking. 这个插件不大 —— 一个应用、六个模块、一�
 ## 环境
 
 ```
-Node  ≥ 22.13      （用了 node:sqlite 之外的现代 API；实测 22.23.1）
-DSH   ≥ 0.2.1-rc.5 （profile 实际装的版本，不是文档版本）
+Node  ≥ 22.15.0   （tls.getCACertificates 等 Node 22 API；22.13.0 实测 CA 合并用例失败，22.15.0 起全绿）
+DSH   ≥ 0.2.1-rc.1 （engines 声明的最低版本；已从 0.2.1-rc.5 起实测）
 ```
 
 **注意版本差**：仓库里的注释按 0.2.2 写，但很多人跑的是 0.2.1。涉及 storage API 的地方以**实际安装版本**为准 —— 0.2.1 的 `KvTable` 没有 `deleteMany`，`lib/queue.js` 里是手工循环的，别改回批量调用。
 
 **DSH 版本要求默认不封顶**：`engines.dsh` 只写最低版本（如 `>=0.2.1-rc.1`），不再追加 `<0.x.0-0` 上限。DSH 升级后先核对官方 upgrade guide 与 DLS 用到的接口，并跑一次真实宿主冒烟；若真有破坏性变更，发修复版本，而不是用上限把整个新版本挡在门外。
 
-**运行时依赖也别重复封顶**：`undici` 保持 `^7.30.5`（DSH 0.4 宿主自带 7.30.5；8.x 要求 Node ≥22.19，而我们支持 Node 20），`zod` 允许 `>=3.25.0 <5`。`@deepseek-ai/dsh-storage-domain` 的声明辅助函数已内联到 `lib/domain.js`，不再是 peer/dev 依赖。改版本声明前先跑全量测试和一次干净安装的 `import` 冒烟。
+**运行时依赖也别重复封顶**：`undici` 保持 `^7.30.5`（DSH 0.4 宿主自带 7.30.5；8.x 要求 Node ≥22.19，高于我们的 22.15 下限），`zod` 允许 `>=3.25.0 <5`。`@deepseek-ai/dsh-storage-domain` 的声明辅助函数已内联到 `lib/domain.js`，不再是 peer/dev 依赖。改版本声明前先跑全量测试和一次干净安装的 `import` 冒烟。
 
 ## 跑起来
 
