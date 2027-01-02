@@ -72,7 +72,7 @@ dsh plugin add dsh-dl-server@0.10.13
 
 | | |
 | --- | --- |
-| **npm 下载** | [![npm downloads per week](https://img.shields.io/npm/dw/dsh-dl-server?label=last%20week)](https://www.npmjs.com/package/dsh-dl-server) · [![npm downloads per month](https://img.shields.io/npm/dm/dsh-dl-server?label=last%20month)](https://www.npmjs.com/package/dsh-dl-server) |
+| **npm 下载** | [![npm total downloads](https://img.shields.io/npm/dt/dsh-dl-server?label=total%20downloads)](https://www.npmjs.com/package/dsh-dl-server) |
 | **Star** | [![GitHub star](https://img.shields.io/github/stars/Jestions-dev/dsh-download-server)](https://github.com/Jestions-dev/dsh-download-server/stargazers) —— 大部分来自[首发视频](https://www.bilibili.com/video/BV1gzWn66ES5)（约 4,600 播放、244 评论）带的一波，[v1.x 完结那条](https://www.bilibili.com/video/BV1gisV6pEqu)另有约 1,700 |
 | **Issue** | 开过 4 条、关了 4 条 —— 每一条关于传输层的反馈都变成了一个版本 |
 | **收录** | [`awesome-dsh-plugin`](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)（26.5k ★）：[加入](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/13350) · [描述更新](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21381) ／ **已上架[开放插件市场](https://dshopen.org/zh/plugins/dsh-dl-server/)**（2026-12-12） |
