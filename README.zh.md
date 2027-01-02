@@ -24,32 +24,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/npm/l/dsh-dl-server" alt="许可证" /></a>
 </p>
 
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.zh.jpg" alt="DLS 预览 — DSH 的常驻下载队列" />
-
-## 采用情况
-
-数字来自 npm 和 GitHub 本身，谁都能自己核对。
-
-| | |
-| --- | --- |
-| **npm 下载** | 上周约 5,000 次、上月约 7,200 次（2026 年 12 月，[实时数据](https://api.npmjs.org/downloads/point/last-week/dsh-dl-server)） |
-| **Star** | 539 —— 大部分来自[首发视频](https://www.bilibili.com/video/BV1gzWn66ES5)（约 4,600 播放、244 评论）带的一波，[v1.x 完结那条](https://www.bilibili.com/video/BV1gisV6pEqu)另有约 1,700 |
-| **Issue** | 开过 4 条、关了 4 条 —— 每一条关于传输层的反馈都变成了一个版本 |
-| **收录** | [`awesome-dsh-plugin`](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)（26.5k ★）：[加入](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/13350) · [描述更新](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21381) ／ **已上架[开放插件市场](https://dshopen.org/zh/plugins/dsh-dl-server/)**（2026-12-12） |
-| **审查** | 静态安全审查通过 —— 市场页上标着 `✅ 已审查`，记录对应 v0.9.25 |
-
-那一波 star 值得说清楚：**视频不再新之后，安装量还在持续进来** —— 这是一次性刷量解释不了的部分。这个工具很安静，装了就用，不多话。
-
----
-
-> **v2 进行中 —— 见 [0.5.x 新增了什么](#05x-新增了什么) 和 [0.6 – 0.9 新增](#06--09-新增)。**
-> 传输层已经换成 DLS 自己的分段引擎；aria2 降为可选、懒启动的兜底。
-> v2 还差的是给人用的界面（v3）。
->
-> 冻结的范围见 [SPEC-v2.md](SPEC-v2.md)；引擎的四条不变量和错误处置见
-> [lib/engine/README.md](lib/engine/README.md)。
-
----
+![DLS — DeepSeek Harness 常驻下载队列，支持分段并行、断点续传和分片校验](art/hero.zh.gif)
 
 ## 装
 
@@ -91,6 +66,31 @@ dsh plugin add dsh-dl-server@0.10.12
 
 ---
 
+## 采用情况
+
+数字来自 npm 和 GitHub 本身，谁都能自己核对。
+
+| | |
+| --- | --- |
+| **npm 下载** | 上周约 5,000 次、上月约 7,200 次（2026 年 12 月，[实时数据](https://api.npmjs.org/downloads/point/last-week/dsh-dl-server)） |
+| **Star** | 539 —— 大部分来自[首发视频](https://www.bilibili.com/video/BV1gzWn66ES5)（约 4,600 播放、244 评论）带的一波，[v1.x 完结那条](https://www.bilibili.com/video/BV1gisV6pEqu)另有约 1,700 |
+| **Issue** | 开过 4 条、关了 4 条 —— 每一条关于传输层的反馈都变成了一个版本 |
+| **收录** | [`awesome-dsh-plugin`](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)（26.5k ★）：[加入](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/13350) · [描述更新](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21381) ／ **已上架[开放插件市场](https://dshopen.org/zh/plugins/dsh-dl-server/)**（2026-12-12） |
+| **审查** | 静态安全审查通过 —— 市场页上标着 `✅ 已审查`，记录对应 v0.9.25 |
+
+那一波 star 值得说清楚：**视频不再新之后，安装量还在持续进来** —— 这是一次性刷量解释不了的部分。这个工具很安静，装了就用，不多话。
+
+---
+
+> **v2 进行中 —— 见 [0.5.x 新增了什么](#05x-新增了什么) 和 [0.6 – 0.9 新增](#06--09-新增)。**
+> 传输层已经换成 DLS 自己的分段引擎；aria2 降为可选、懒启动的兜底。
+> v2 还差的是给人用的界面（v3）。
+>
+> 冻结的范围见 [SPEC-v2.md](SPEC-v2.md)；引擎的四条不变量和错误处置见
+> [lib/engine/README.md](lib/engine/README.md)。
+
+---
+
 ## 让 agent 真的会用它
 
 **agent 不会自己发现一个没被告诉过的工具。** 面对「下载这个文件」，它的默认反射是
@@ -103,6 +103,10 @@ dsh plugin add dsh-dl-server@0.10.12
 
 ```markdown
 ## 下载
+
+![常驻队列将任务分发至 HTTP 分段传输与 BT 分片校验，检查后交付文件](assets/dls-factory.gif)
+
+[查看完整架构图、传输热力图、断点恢复测试与文件交付流程](assets/dls-architecture.png)
 
 用户要下载文件、`.torrent` 或 magnet 时，直接用 DLS（`download_enqueue`）—— 不分大小，
 小文件和单连接下载也照用。不要先用 curl / wget / PowerShell / 普通 fetch 去探链接：
@@ -396,15 +400,13 @@ agent 会调 `download_enqueue` 两次拿到 `J#10` / `J#11`，然后 `download_
 
 ## 预览
 
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.en.jpg" alt="DLS 预览 — 同一张宣传图的英文版" />
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.en.jpg" alt="DLS · Persistent HTTP and BitTorrent downloads for DeepSeek Harness" />
 
 ## 她们是谁
 
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/core.png" width="180" alt="DLS 预览 — 核心角色" />
+![直连、分段、核心、镜像与重试](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.en.jpg)
 
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.en.jpg" alt="DLS 截图 — 五个角色各自对应的机制" />
-
-一个队列，四张脸 —— 中间那个是核心，也就是插件本身；另外四个正好是 DLS 对一次传输做的四件事：
+核心负责调度队列，另外四位代表 HTTP 传输中的四种机制。
 
 | 角色 | 对应的机制 |
 | --- | --- |
@@ -412,6 +414,13 @@ agent 会调 `download_enqueue` 两次拿到 `J#10` / `J#11`，然后 `download_
 | **分段**（深青） | 把文件切开、分头去填，任何一段都能单独续 |
 | **镜像**（靛蓝紫） | 第一个源说谎或者死了，就换第二个 |
 | **重试**（灰紫） | 失败、冷却这个 host、换一条源再来 |
+
+<details>
+<summary>初代吉祥物 · 核心</summary>
+
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/core.png" width="180" alt="DLS Core" />
+
+</details>
 
 ## 路线
 

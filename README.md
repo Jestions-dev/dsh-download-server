@@ -24,32 +24,7 @@ A persistent download queue for DeepSeek Harness.
   <a href="LICENSE"><img src="https://img.shields.io/npm/l/dsh-dl-server" alt="license" /></a>
 </p>
 
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.en.jpg" alt="DLS preview — a persistent download queue for DeepSeek Harness" />
-
-## Adoption
-
-Numbers here come from npm and GitHub directly, so anyone can check them.
-
-| | |
-| --- | --- |
-| **npm downloads** | ~5,000 in the last week, ~7,200 in the last month (December 2026 — [live figures](https://api.npmjs.org/downloads/point/last-week/dsh-dl-server)) |
-| **Stars** | 539 — most arrived in one burst after the [intro video](https://www.bilibili.com/video/BV1gzWn66ES5) (≈4,600 views, 244 comments); the [v1 wrap-up](https://www.bilibili.com/video/BV1gisV6pEqu) adds ≈1,700 more |
-| **Issues** | 4 opened, 4 closed — every report about the transfer layer became a release |
-| **Listings** | [`awesome-dsh-plugin`](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) (26.5k ★) — [added](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/13350), [description refreshed](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21381) · **listed in the [Open Plugin Market](https://dshopen.org/plugins/dsh-dl-server/)** since 2026-12-12 |
-| **Review** | static security review passed — `✅ 已审查` on the market page, recorded against v0.9.25 |
-
-That star burst is worth being explicit about: **installs kept arriving after the video stopped being new**, which is the part a one-off spike cannot explain. The tool is quiet — people install it, it works, they don't file anything.
-
----
-
-> **v2 is in progress — see [New in 0.5.x](#new-in-05x) and [New in 0.6 – 0.9](#new-in-06--09).**
-> The transport layer was replaced by DLS's own segmented engine; aria2 is now an optional,
-> lazily started fallback. Still missing: a human-facing UI (v3).
->
-> The frozen scope is in [SPEC-v2.md](SPEC-v2.md); the engine's invariants and error
-> handling are in [lib/engine/README.md](lib/engine/README.md).
-
----
+![DLS — Persistent download queue for DeepSeek Harness](art/hero.en.gif)
 
 ## Install
 
@@ -94,6 +69,31 @@ If you want that option available:
 
 ---
 
+## Adoption
+
+Numbers here come from npm and GitHub directly, so anyone can check them.
+
+| | |
+| --- | --- |
+| **npm downloads** | ~5,000 in the last week, ~7,200 in the last month (December 2026 — [live figures](https://api.npmjs.org/downloads/point/last-week/dsh-dl-server)) |
+| **Stars** | 539 — most arrived in one burst after the [intro video](https://www.bilibili.com/video/BV1gzWn66ES5) (≈4,600 views, 244 comments); the [v1 wrap-up](https://www.bilibili.com/video/BV1gisV6pEqu) adds ≈1,700 more |
+| **Issues** | 4 opened, 4 closed — every report about the transfer layer became a release |
+| **Listings** | [`awesome-dsh-plugin`](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) (26.5k ★) — [added](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/13350), [description refreshed](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21381) · **listed in the [Open Plugin Market](https://dshopen.org/plugins/dsh-dl-server/)** since 2026-12-12 |
+| **Review** | static security review passed — `✅ 已审查` on the market page, recorded against v0.9.25 |
+
+That star burst is worth being explicit about: **installs kept arriving after the video stopped being new**, which is the part a one-off spike cannot explain. The tool is quiet — people install it, it works, they don't file anything.
+
+---
+
+> **v2 is in progress — see [New in 0.5.x](#new-in-05x) and [New in 0.6 – 0.9](#new-in-06--09).**
+> The transport layer was replaced by DLS's own segmented engine; aria2 is now an optional,
+> lazily started fallback. Still missing: a human-facing UI (v3).
+>
+> The frozen scope is in [SPEC-v2.md](SPEC-v2.md); the engine's invariants and error
+> handling are in [lib/engine/README.md](lib/engine/README.md).
+
+---
+
 ## Make your agent actually use it
 
 An agent installs nothing it was not told about. Left alone it reaches for `curl`, `wget` or a
@@ -127,6 +127,10 @@ If you want it stronger — or you are on an older version — paste this into y
 
 ```markdown
 ## Downloads
+
+![Persistent queue dispatching HTTP ranges and BitTorrent pieces through verification to file delivery](assets/dls-factory.gif)
+
+[View the full diagram with local transfer traces, resume tests and file checks](assets/dls-architecture.png)
 
 When the user asks to download a file, .torrent or magnet, use DLS (`download_enqueue`) first —
 for any size, including small files and single-connection downloads. Do not pre-probe the link
@@ -456,16 +460,13 @@ a campus network — a slower line than the table above, which is exactly why th
 
 ## Screenshots
 
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.zh.jpg" alt="DLS preview — the same banner, in Chinese" />
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.zh.jpg" alt="DLS · DeepSeek Harness 常驻下载队列，支持 HTTP 与 BitTorrent" />
 
 ## The cast
 
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/core.png" width="180" alt="DLS preview — the core character" />
+![Direct, Segmented, Core, Mirror and Retry](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.en.jpg)
 
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.en.jpg" alt="DLS screenshot — the cast, and what each character maps to" />
-
-One queue, four faces. The one in the middle is the core — the plugin itself. The other
-four happen to be exactly the four things DLS does to a transfer:
+Core dispatches jobs. The other four characters represent HTTP transfer mechanisms.
 
 | Character | Mechanism |
 | --- | --- |
@@ -473,6 +474,13 @@ four happen to be exactly the four things DLS does to a transfer:
 | **Segmented** (teal) | split the file, fill the pieces, resume any of them on its own |
 | **Mirror** (indigo) | the first source lies or dies, so try the second |
 | **Retry** (grey violet) | fail, cool that host down, come back with another source |
+
+<details>
+<summary>Original mascot · Core</summary>
+
+<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/core.png" width="180" alt="DLS Core" />
+
+</details>
 
 ## Roadmap
 
