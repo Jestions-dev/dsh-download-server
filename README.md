@@ -464,6 +464,8 @@ a campus network — a slower line than the table above, which is exactly why th
 
 ## The cast
 
+![The DLS cast together in the workshop](assets/team-group.png)
+
 ![Direct, Segmented, Core, Mirror and Retry](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.en.jpg)
 
 Core dispatches jobs. The other four characters represent HTTP transfer mechanisms.

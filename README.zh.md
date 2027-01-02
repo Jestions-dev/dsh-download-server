@@ -404,6 +404,8 @@ agent 会调 `download_enqueue` 两次拿到 `J#10` / `J#11`，然后 `download_
 
 ## 她们是谁
 
+![DLS 五人合影](assets/team-group.png)
+
 ![直连、分段、核心、镜像与重试](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.en.jpg)
 
 核心负责调度队列，另外四位代表 HTTP 传输中的四种机制。
