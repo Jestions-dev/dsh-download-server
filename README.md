@@ -148,7 +148,7 @@ waits for it (default 60 s) and yields if the user sends new input — do not po
 
 ![Persistent queue dispatching HTTP ranges and BitTorrent pieces through verification to file delivery](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/dls-factory.gif)
 
-[View the full diagram with local transfer traces, resume tests and file checks](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/dls-architecture.png)
+![DLS architecture and local transfer traces: HTTP range progress, BitTorrent piece verification, resume traces and the delivery pipeline](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/dls-architecture.png)
 
 A job is persisted before any bytes move, then dispatched to segmented HTTP downloads or to
 BitTorrent piece verification; nothing is delivered until the checks pass. The lower half replays
