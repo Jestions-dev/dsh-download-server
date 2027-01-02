@@ -106,6 +106,38 @@ test('什么都不给：明确的错误，不是崩掉', async () => {
   assert.equal(result.code, 'bad-argument')
 })
 
+test('schema 表达两种合法形状，运行时也拒绝混用或空 items', async () => {
+  const { enqueue, queued } = harness()
+  assert.deepEqual(enqueue.parameters.oneOf, [
+    { required: ['urls', 'dest'] },
+    { required: ['items'] },
+  ])
+  assert.equal(enqueue.parameters.properties.items.minItems, 1)
+
+  const both = await enqueue.execute(
+    {
+      urls: ['https://example.test/single.bin'],
+      dest: '/tmp/single.bin',
+      items: [{ urls: ['https://example.test/a.bin'], dest: '/tmp/a.bin' }],
+    },
+    exec,
+  )
+  assert.equal(both.ok, false)
+  assert.equal(both.code, 'bad-argument')
+  assert.match(both.message, /not both/)
+
+  const empty = await enqueue.execute({ items: [] }, exec)
+  assert.equal(empty.ok, false)
+  assert.equal(empty.code, 'bad-argument')
+  assert.match(empty.message, /non-empty array/)
+
+  const noDest = await enqueue.execute({ urls: ['https://example.test/a.bin'] }, exec)
+  assert.equal(noDest.ok, false)
+  assert.equal(noDest.code, 'bad-argument')
+
+  assert.equal(queued.length, 0, '被拒绝的调用不该入队')
+})
+
 test('部分入队失败时，成功的仍然报告，失败的列出来', async () => {
   const tools = new Map()
   let seq = 1

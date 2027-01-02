@@ -135,13 +135,38 @@ jobs:
       #
       # 文件名是确定的（`<name>-<version>.tgz`），所以不去解析 `npm pack --json`
       # 的输出 —— npm 11 在 CI 上的形状和本地不一样，2026-12-07 就因此炸过一次。
+      #
+      # 版本化 tarball 一律从 registry 取，不在本地重新 pack：不同 npm 版本
+      # 打出来的字节不同（0.10.14：本地 npm 11.5 是 331264 字节，registry
+      # 上是 331101），本地重打的包不能冒充已发布的包（issue #8 H7/M7）。
+      # engine 不进 npm，仍由 tagged checkout 构建；它已验证是确定性的。
       - name: Pack
         id: pack
         run: |
           version="${{ steps.tag.outputs.version }}"
-          npm pack --pack-destination . >/dev/null
+          fetched=false
+          for attempt in 1 2 3 4 5; do
+            if npm pack "dsh-dl-server@$version" --registry https://registry.npmjs.org \
+                --pack-destination . >/dev/null 2>&1; then
+              fetched=true
+              break
+            fi
+            echo "registry tarball not available yet (attempt $attempt/5); waiting 10 s"
+            sleep 10
+          done
+          if [ "$fetched" != true ]; then
+            echo "::error::could not fetch dsh-dl-server@$version from the registry"
+            exit 1
+          fi
           main="dsh-dl-server-${version}.tgz"
-          test -f "$main" || { echo "::error::npm pack did not produce $main"; exit 1; }
+          test -f "$main" || { echo "::error::registry pack did not produce $main"; exit 1; }
+          want="$(npm view "dsh-dl-server@$version" dist.integrity --registry https://registry.npmjs.org)"
+          got="sha512-$(openssl dgst -sha512 -binary "$main" | openssl base64 -A)"
+          if [ -z "$want" ] || [ "$want" != "$got" ]; then
+            echo "::error::registry tarball integrity mismatch: want $want got $got"
+            exit 1
+          fi
+          echo "registry tarball integrity verified: $got"
           cp "$main" dsh-dl-server.tgz
           node scripts/pack-engine.mjs --version "$version" >/dev/null
           engine="dist/dsh-dl-engine-${version}.tgz"
@@ -156,13 +181,37 @@ jobs:
           VERSION: ${{ steps.tag.outputs.version }}
           ASSETS: ${{ steps.pack.outputs.assets }}
         run: |
+          set -euo pipefail
           title=$(head -1 "notes/$VERSION.md" | sed 's/^# //')
+          missing=""
           if gh release view "$TAG" >/dev/null 2>&1; then
+            # 重跑已有版本时，绝不覆盖字节不同的附件（issue #8 H7）。三个附件
+            # 对同一个 tag 本应是确定性的：npm 的从 registry 取，engine 的由
+            # tagged checkout 构建（已实测两次 SHA 相同）。不同就停下让人看，
+            # 而不是 --clobber 把线上附件换成另一份。
+            existing="$(mktemp -d)"
+            for asset in $ASSETS; do
+              name="$(basename "$asset")"
+              if gh release download "$TAG" --pattern "$name" --dir "$existing"; then
+                if ! cmp -s "$asset" "$existing/$name"; then
+                  echo "::error::release asset $name already exists with different bytes — refusing to overwrite"
+                  exit 1
+                fi
+                echo "asset $name already matches"
+              else
+                missing="$missing $asset"
+              fi
+            done
             echo "release $TAG exists — updating title and body"
             gh release edit "$TAG" --title "$title" --notes-file "notes/$VERSION.md" --latest
           else
             gh release create "$TAG" --title "$title" --notes-file "notes/$VERSION.md" --latest
+            missing="$ASSETS"
           fi
-          # shellcheck disable=SC2086
-          gh release upload "$TAG" $ASSETS --clobber
+          if [ -n "$missing" ]; then
+            # 不带 --clobber：上面已确认同名附件不存在；若在比较之后被别人
+            # 上传了，upload 会失败，而不是覆盖。
+            # shellcheck disable=SC2086
+            gh release upload "$TAG" $missing
+          fi
           gh release view "$TAG" --json assets --jq '.assets[].name'
