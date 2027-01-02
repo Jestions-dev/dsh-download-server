@@ -55,7 +55,7 @@ test('中文正文被拒，并说清楚为什么', async () => {
     assert.match(out, /英文/, '应当告诉作者要用英文')
     assert.match(out, /位置 \d+/, '应当给出出错位置')
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -66,7 +66,7 @@ test('正文太短被拒', async () => {
     assert.notEqual(code, 0)
     assert.match(out, /太短/)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -78,7 +78,7 @@ test('版本不比当前新被拒', async () => {
     assert.notEqual(code, 0)
     assert.match(out, /版本已经是|不比当前/)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -89,7 +89,7 @@ test('正文带 BOM 也能认出标题', async () => {
     const { out } = release(FUTURE, file)
     assert.match(out, /标题：v99\.0\.0 — a probe release/, '应当从带 BOM 的正文里读出标题')
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 

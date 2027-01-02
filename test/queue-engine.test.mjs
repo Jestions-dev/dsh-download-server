@@ -172,7 +172,7 @@ test('引擎路径：入队后完成，成品逐字节正确，transport 完全�
     await queue.close()
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -210,7 +210,7 @@ test('段级进度可见：status 里能看到每一段各自下了多少', asyn
     await queue.close()
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -237,7 +237,7 @@ test('connections 参数被尊重：要 4 段就是 4 段', async () => {
     await queue.close()
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -284,7 +284,7 @@ test('暂停留下 part 与段账本，恢复后从断点接着下而不是重�
     await queue.close()
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -322,7 +322,7 @@ test('重启（新队列、同 domain）后能接着上次的段继续', async (
     await second.close()
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -341,7 +341,7 @@ test('完成之后 part 目录被清掉，不把文件在盘上留两份', async
     await queue.close()
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -371,7 +371,7 @@ test('取消会删掉该 job 的 part 目录 —— 否则那几百 MB 谁也用
     await queue.close()
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -393,6 +393,6 @@ test('sha256 不匹配 → content-mismatch，坏文件被删而不是交付', a
     await queue.close()
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

@@ -156,7 +156,7 @@ test('disk guard counts what queued jobs will still consume', async () => {
   } finally {
     fs.statfs = original
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -216,7 +216,7 @@ test('a failing checkpoint write is reported instead of swallowed', async () => 
     assert.match(String(health.storage.lastError), /read-only/)
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -260,7 +260,7 @@ test('a session that queued a batch does not starve the other one', async () => 
     )
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 

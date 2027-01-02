@@ -91,7 +91,7 @@ test('成功路径：sources 记下每条 host 的请求数与字节数，加起
     assert.equal(entry.bytes, SIZE, '归因的字节数必须等于文件大小')
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -117,7 +117,7 @@ test('失败也计数：失败过的 host 会在 sources 里留下 failed', asyn
     assert.equal(entry.bytes, SIZE)
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -171,7 +171,7 @@ test('队列：失败按错误码归类，status 里能看出「为什么慢」'
     await queue.close()
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -237,6 +237,6 @@ test('队列：download_status 里能看到 sources，重启后仍然保留', as
     await restarted.close()
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

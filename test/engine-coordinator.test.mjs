@@ -128,7 +128,7 @@ test('端到端：分段下载、拼接、成品字节完全正确', async () =>
     assert.ok(getRanges.every((r) => /^bytes=\d+-\d+$/.test(r)))
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -153,7 +153,7 @@ test('进度回调给出段级视图，不是只有一个总数', async () => {
     assert.deepEqual(last.segments, [500, 500])
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -185,7 +185,7 @@ test('单段失败一次后重试成功，最终成品仍然正确', async () =>
     assert.ok((await fs.readFile(out)).equals(BODY))
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -206,7 +206,7 @@ test('某段一直失败 → segment-exhausted，不假装完成', async () => {
     )
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -247,7 +247,7 @@ test('断点续传：只向服务器要剩下那部分，不从 0 重来', async
     assert.equal(srv.ranges.includes('bytes=0-249'), false, '已完成的段不能再下一次')
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -274,7 +274,7 @@ test('布局变了（段数不同）→ 整份作废，从 0 重下', async () =
     assert.equal(await exists(store.partPath(0)), true, 'part 目录被重建了')
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -300,7 +300,7 @@ test('磁盘上的垃圾 part（长度超过段长）被丢弃并重下', async 
     assert.ok((await fs.readFile(out)).equals(BODY), '垃圾不能污染成品')
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -324,7 +324,7 @@ test('sha256 不匹配 → content-mismatch，且不把坏文件当成品交付'
     )
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -356,7 +356,7 @@ test('服务器无视 Range 回 200 且有已下数据 → 该段从 0 重来，
     assert.ok((await fs.readFile(out)).equals(BODY))
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -390,7 +390,7 @@ test('远端文件被换掉（总长变了）→ file-changed，绝不用旧段�
     )
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -418,7 +418,7 @@ test('拿不到总长 → 单流模式，成品仍然正确', async () => {
     assert.ok((await fs.readFile(out)).equals(BODY))
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -457,7 +457,7 @@ test('#7 H9：续传门没过时绝不先发 probed —— 新 validator 不会�
       '续传门拒绝时不应把新的 (etag v2) validator 交给调用方落盘',
     )
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     server.closeAllConnections?.()
     await new Promise((resolve) => server.close(resolve))
   }
@@ -493,7 +493,7 @@ test('#7 M2：layout 与 part 就在盘上、但 job 还没写过 resume 账本 
     assert.ok((await fs.readFile(out)).equals(BODY))
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -540,7 +540,7 @@ test('#7 M3：显式 connections 大于 concurrency 时，worker 数要跟着上
     })
     assert.ok(peak > 4, `concurrency=4 但显式要了 16 条 → 峰值并发应该 > 4，实际 ${peak}`)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     server.closeAllConnections?.()
     await new Promise((resolve) => server.close(resolve))
   }

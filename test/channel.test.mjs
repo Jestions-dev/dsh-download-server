@@ -93,7 +93,7 @@ test('默认走引擎，aria2 一次都不碰', async () => {
     assert.equal(calls.transport, 0, '默认不该走 aria2')
     await queue.close()
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -108,7 +108,7 @@ test('作业里显式要 aria2，就走 transport —— 这才是「装了 aria
     assert.equal(view.channel, 'aria2', 'status 里要看得出这条作业走的哪条通道')
     await queue.close()
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -121,7 +121,7 @@ test('配置级 channel=aria2 也生效', async () => {
     assert.equal(calls.transport, 1)
     await queue.close()
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -135,7 +135,7 @@ test('要了 aria2 但机器上没有，退回引擎而不是失败', async () =
     assert.equal(calls.transport, 0)
     await queue.close()
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -153,7 +153,7 @@ test('显式 channel:"auto" 能覆盖全局 aria2，让这一条作业走自研�
     assert.equal(calls.transport, 0)
     await queue.close()
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -171,6 +171,6 @@ test('queue.enqueue 直接调用也拒绝非法 channel，不静默忽略', asyn
     )
     await queue.close()
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

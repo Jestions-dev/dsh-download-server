@@ -77,7 +77,7 @@ test('torrent job: .torrent URL goes through the queue and completes', async (t)
   const { server, content, torrentUrl, pieceCount } = await serve()
   t.after(() => server.close())
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-queue-bt-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
 
   const queue = new Queue({
     domain: memoryDomain(),
@@ -109,7 +109,7 @@ test('torrent job: .torrent URL goes through the queue and completes', async (t)
 
 test('torrent job: a magnet without trackers is refused at enqueue with a reason', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-queue-bt-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
   const queue = new Queue({
     domain: memoryDomain(),
     transport: { async transfer() { throw new Error('unused') } },

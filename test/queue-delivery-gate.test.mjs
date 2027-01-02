@@ -116,7 +116,7 @@ test('摘要正确时 download_status 必须报 contentVerified: true', async ()
     await queue.close()
     source.server.closeAllConnections?.()
     await new Promise((r) => source.server.close(r))
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -139,7 +139,7 @@ test('摘要不符时，最终路径上不能出现文件（交付门在发布�
     await queue.close()
     source.server.closeAllConnections?.()
     await new Promise((r) => source.server.close(r))
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -162,6 +162,6 @@ test('没给摘要时只承诺传输完成：contentVerified 为 false', async (
     await queue.close()
     source.server.closeAllConnections?.()
     await new Promise((r) => source.server.close(r))
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

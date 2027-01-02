@@ -63,7 +63,7 @@ test('恢复时权限不足 → 暂停，不算失败、不烧重试', async () 
     assert.match(String(view.lastError), /^paused \(sandbox-/, '消息要写明是暂停，不是失败')
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -109,6 +109,6 @@ test('权限恢复后 resume 能把同一个任务接着跑完', async () => {
     assert.equal(view.state, 'completed', `restored permission should finish the same job: ${JSON.stringify(view)}`)
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

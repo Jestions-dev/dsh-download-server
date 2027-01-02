@@ -21,7 +21,7 @@ function memoryDomain() {
 
 test('#7 H7：transport 写入任务私有暂存，不碰同名的 <dest>.dls-stage，再由队列发布', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-transport-stage-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
   const dest = path.join(dir, 'ready.bin')
   const lookalike = `${dest}.dls-stage`
   const payload = Buffer.from('fresh transport bytes')

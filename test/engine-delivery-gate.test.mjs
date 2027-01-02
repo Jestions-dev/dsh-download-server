@@ -53,7 +53,7 @@ test('有摘要且校验通过 → verified: true；没有摘要 → verified: f
     })
     assert.equal(unverified.verified, false, '没有摘要就只能算「传输完成」，不能冒充已验证')
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -90,7 +90,7 @@ test('分段路径：摘要不符时最终路径不出现文件', async () => {
     // 暂存也不该留着
     await assert.rejects(() => fs.readFile(`${dest}.merging`), /ENOENT/)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -133,7 +133,7 @@ test('单流路径：摘要不符时同样不发布', async () => {
     )
     await assert.rejects(() => fs.readFile(dest), /ENOENT/, '单流摘要不符时也不能发布')
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     server.closeAllConnections?.()
     await new Promise((r) => server.close(r))
   }

@@ -198,7 +198,7 @@ test('v13: 单流通道带上 header，镜像探测也带上', async () => {
     assert.ok(server.seen.some((r) => r.method === 'GET'), '应有 GET 下载')
   } finally {
     await server.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -213,7 +213,7 @@ test('v13: 不带 header 时仍然 403（证明这个用例真的在测 header�
     assert.match(String(done.lastError), /403/)
   } finally {
     await server.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -246,7 +246,7 @@ test('v13: aria2 通道把它转成 "Name: Value" 列表', async () => {
       'Cookie: sid=abc',
     ])
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -278,7 +278,7 @@ test('v13: 输出只列名字，值不出现', async () => {
     assert.ok(serialized.includes('Authorization'), '但名字应该出现')
   } finally {
     await server.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -301,15 +301,17 @@ test('v13: 坏 header 在入队时就失败，不会建出 job', async () => {
     )
     assert.equal([...domain.entries()].length, 0, '被拒的入队不该留下记录')
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
 test('v13: 重启后 header 还在（断点续传靠它）', async () => {
   const { dir, dest } = await tempDest('resume.bin')
   const domain = memoryDomain()
+  let first
+  let second
   try {
-    const first = makeQueue(domain)
+    first = makeQueue(domain)
     const job = await first.enqueue(
       {
         urls: ['http://127.0.0.1:1/slow.bin'],
@@ -320,7 +322,7 @@ test('v13: 重启后 header 还在（断点续传靠它）', async () => {
     )
 
     // 换一个 Queue 复用同一份存储 = 模拟 DSH 重启
-    const second = makeQueue(domain)
+    second = makeQueue(domain)
     await second.recover()
 
     const record = second.jobs.get(job.id)
@@ -331,6 +333,10 @@ test('v13: 重启后 header 还在（断点续传靠它）', async () => {
     assert.deepEqual(view.requestHeaders, ['Referer', 'Cookie'])
     assert.ok(!JSON.stringify(view).includes('sid=keep'))
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    // recover() may already be resuming the job in the background; stop the
+    // queues before deleting their parts directory.
+    await first?.close()
+    await second?.close()
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

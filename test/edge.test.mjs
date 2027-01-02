@@ -65,7 +65,7 @@ test('single-stream fallback downloads the exact bytes', async () => {
       assert.ok(written.equals(PAYLOAD), 'downloaded bytes must match the origin')
     })
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -92,7 +92,7 @@ test('single-stream fallback resumes from an existing .part file', async () => {
       )
     })
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -140,6 +140,6 @@ test('enqueue refuses a target filesystem without room', async () => {
   } finally {
     fs.statfs = original
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

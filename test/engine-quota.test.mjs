@@ -288,7 +288,7 @@ test('端到端：connections 真要得到那么多段', async () => {
   } finally {
     server.closeAllConnections?.()
     await new Promise((r) => server.close(r))
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -374,6 +374,6 @@ test('端到端：服务器按并发回 429，引擎退档后仍然把文件下�
   } finally {
     server.closeAllConnections?.()
     await new Promise((resolve) => server.close(resolve))
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

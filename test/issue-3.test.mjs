@@ -44,7 +44,7 @@ test('单流模式彻底失败后，不留下 0 字节的 .part', async () => {
     const leftover = await fs.readdir(dir)
     assert.equal(leftover.includes('gone.bin.part'), false, `目录里残留：${leftover.join(', ')}`)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     await srv.close()
   }
 })
@@ -126,6 +126,6 @@ test('短作业（没赶上打点）完成后，bytesTotal 与 sources 也要落
     assert.equal(view.sources[0].host, 'mirror.test')
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

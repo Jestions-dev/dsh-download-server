@@ -152,7 +152,7 @@ test('① enqueue a file, watch the progress, see it complete', async () => {
   } finally {
     await queue.close()
     await server.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -185,7 +185,7 @@ test('② pause mid-flight, resume, and continue from the checkpoint', async () 
   } finally {
     await queue.close()
     await server.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -232,7 +232,7 @@ test('③ a restart leaves the job paused, and ④ recover resumes it from the c
   } finally {
     await second.close()
     await server.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -263,7 +263,7 @@ test('⑤ another session cannot pause my job, ⑥ but it can watch it', async (
   } finally {
     await queue.close()
     await server.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -311,7 +311,7 @@ test('⑦ cleanup(allWithoutFiles) drops records but keeps the file, ⑧ cleanup
   } finally {
     await queue.close()
     await server.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -332,7 +332,7 @@ test('⑨ without aria2 the single stream still finishes the file', async () => 
   } finally {
     await queue.close()
     await server.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -349,6 +349,6 @@ test('⑩ a destination without room is refused at enqueue time', async () => {
   } finally {
     fs.statfs = original
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

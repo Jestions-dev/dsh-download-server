@@ -105,7 +105,7 @@ test('#6 H3：同一目的地的两个并发入队，只有一个能登记成功
     assert.equal(queue.list().length, 1, 'no second job may be registered')
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -122,13 +122,13 @@ test('#6 H3：并发入队的同一个请求合并回同一条任务', async () 
     assert.equal(queue.list().length, 1)
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
 test('#6 H3：junction 别名与真实路径算同一个目的地', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-dest-junction-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
   const real = path.join(dir, 'real')
   await fs.mkdir(real)
   const alias = path.join(dir, 'alias')
@@ -181,7 +181,7 @@ test('#6 M4：重启后旧 checkpoint 标为未复核，新任务不受影响', 
     assert.equal('checkpointUnverified' in fresh, false, 'nothing to verify for a new job')
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -233,7 +233,7 @@ test('#6 M5：七天保留期到期的分片在 recover 时回收，未到期的
     assert.equal(domain._table.get('j2').partsRetainedUntil, now + 60_000)
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -241,7 +241,7 @@ test('#6 M5：七天保留期到期的分片在 recover 时回收，未到期的
 
 test('#6 M1：种子的目标目录覆盖到已完成的文件任务子路径 → 入队就拒绝', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-torrent-dir-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
 
   const domain = memoryDomain()
   // A completed file job already owns <dir>/out/a.txt.
@@ -273,7 +273,7 @@ test('#6 M1：种子的目标目录覆盖到已完成的文件任务子路径 �
 
 test('#6 M1：正在下载的种子目标目录挡住其中的 HTTP 文件任务', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-torrent-dir2-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
 
   const domain = memoryDomain()
   domain._table.set(

@@ -111,7 +111,7 @@ test('同 dest + 同摘要：目录被改名成新 jobKey，进度接上', async
       await queue.close()
     }
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -149,6 +149,6 @@ test('有新摘要但旧任务没有共享 URL 且摘要不同：不接管', asy
       await queue.close()
     }
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

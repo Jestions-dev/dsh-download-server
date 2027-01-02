@@ -54,7 +54,7 @@ function record({ id, dest, session }) {
 
 test('an orphaned job is cancelled, a live one is not', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-orphan-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
 
   const dead = record({ id: 'J#1', dest: path.join(dir, 'dead.bin'), session: 'gone' })
   const live = record({ id: 'J#2', dest: path.join(dir, 'live.bin'), session: 'here' })

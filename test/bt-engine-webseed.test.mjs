@@ -72,7 +72,7 @@ test('web seed: downloads every piece, verifies it, and publishes the file', asy
   const { server, content, torrentUrl } = await serve({ size: 300 * 1024 })
   t.after(() => server.close())
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-bt-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
 
   const parsed = await resolveTorrent({ sources: [torrentUrl], cachePath: path.join(dir, 'meta') })
   assert.equal(parsed.pieceCount, 5)
@@ -108,7 +108,7 @@ test('web seed: a mirror that ignores Range and sends something else is not trus
 
   const torrent = parseTorrent(makeTorrent(content, 64 * 1024, `http://127.0.0.1:${port}/payload.bin`))
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-bt-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
 
   await assert.rejects(
     runTorrent({ torrent, blobPath: path.join(dir, 'parts', 'blob'), destPath: path.join(dir, 'out', 'payload.bin'), webseedWorkers: 1 }),
@@ -120,7 +120,7 @@ test('resume: the ledger is re-hashed, and a corrupted piece is downloaded again
   const { server, content, torrentUrl } = await serve({ size: 200 * 1024 })
   t.after(() => server.close())
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-bt-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
 
   const parsed = await resolveTorrent({ sources: [torrentUrl], cachePath: path.join(dir, 'meta') })
   const blobPath = path.join(dir, 'parts', 'blob')

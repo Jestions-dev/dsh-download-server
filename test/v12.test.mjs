@@ -107,7 +107,7 @@ test('the same destination and source returns the running job instead of a secon
     assert.equal(queue.list().length, 1, 'no second job may be created')
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -123,7 +123,7 @@ test('the same destination from a different source is refused', async () => {
     )
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -137,7 +137,7 @@ test('the same source into a different destination is allowed', async () => {
     assert.equal(queue.list().length, 2)
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -156,7 +156,7 @@ test('path spelling differences are recognised as the same destination', async (
     assert.equal(second.id, first.id, '.. must fold away before comparing')
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -218,7 +218,7 @@ test('a finished job is reused while its file is still on disk', async () => {
     assert.notEqual(again.id, first.id, 'a deleted file has to be fetched again')
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -265,7 +265,7 @@ test('only mirrors that prove the same bytes reach the transport', async () => {
     assert.equal(report.rejected.length, 1)
     assert.match(report.rejected[0].reason, /length/)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     await new Promise((resolve) => origin.close(resolve))
     await new Promise((resolve) => good.close(resolve))
     await new Promise((resolve) => stale.close(resolve))

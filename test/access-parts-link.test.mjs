@@ -21,7 +21,7 @@ function memoryDomain() {
 
 test('#8 H2：.dls-parts/j1 指向工作区外时，任务在引擎写任何东西之前暂停', async (t) => {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-parts-escape-'))
-  t.after(() => fs.rm(base, { recursive: true, force: true }))
+  t.after(() => fs.rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
   const root = path.join(base, 'workspace')
   const outside = path.join(base, 'outside')
   await fs.mkdir(root)

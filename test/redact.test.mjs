@@ -67,7 +67,7 @@ test('status: the view never shows the credential the job is downloading with', 
   t.after(async () => {
     // Let the in-flight job settle before Windows removes the directory it writes into.
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   })
 
   const secret = 'https://cdn.example.com/f.bin?X-Amz-Signature=SUPERSECRET&Expires=1'

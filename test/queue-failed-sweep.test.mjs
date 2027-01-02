@@ -56,6 +56,6 @@ test('同一个 dest 重下时，清掉自己那条失败记录', async () => {
     )
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

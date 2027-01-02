@@ -64,7 +64,7 @@ test('⑩ 源永远回 200 时降级成整文件单流，而不是把任务判�
       `应当发出 range-unsupported 事件，实际：${events.map((e) => e.type).join(',')}`,
     )
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     await srv.close()
   }
 })

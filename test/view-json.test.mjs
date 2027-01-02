@@ -56,7 +56,7 @@ function freshTorrentRecord(dir) {
 
 test('the view of a torrent job with no metadata is still lossless JSON', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-view-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
 
   const queue = new Queue({
     domain: memoryDomain([['j1', freshTorrentRecord(dir)]]),
@@ -76,7 +76,7 @@ test('the view of a torrent job with no metadata is still lossless JSON', async 
 
 test('health() with no DHT yet is lossless too', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-health-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
   const queue = new Queue({
     domain: memoryDomain([]),
     transport: { async transfer() { return { bytes: 0, total: 0 } } },

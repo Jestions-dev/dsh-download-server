@@ -181,6 +181,6 @@ test('liveSummary：空闲时是空字符串，有任务时给 id / 文件名 / 
     assert.ok(/MB\/3\.08 GB/.test(line), `要带已下/总量，实际：${line}`)
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

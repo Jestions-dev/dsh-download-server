@@ -63,7 +63,7 @@ test('apply() 能加载，并注册出七个工具', async () => {
       assert.ok(tools.has(name), `缺少工具 ${name}`)
     }
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -98,7 +98,7 @@ test('经 apply() 注册的入队工具，在工作区内能过授权检查', as
     assert.ok(lastError.length > 0, 'the failed job must explain the network failure')
     assert.doesNotMatch(lastError, /is not defined|is not a function/, `入口漏了 import：${lastError}`)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -116,7 +116,7 @@ test('经 apply() 注册的入队工具，工作区外被拒（而不是崩）',
     assert.equal(result.ok, false)
     assert.equal(result.code, 'sandbox-path-denied')
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -151,6 +151,6 @@ test('会话晚一点才加载时，任务等它而不是直接暂停', async ()
     assert.ok(lastError.length > 0, 'the failed job must explain why it failed')
     assert.doesNotMatch(lastError, /sandbox-context-unavailable/, `不该因为会话晚到就判权限缺失：${lastError}`)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

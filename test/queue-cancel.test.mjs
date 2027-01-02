@@ -117,7 +117,7 @@ test('取消早于打点：bytesTotal / bytesDone 用实时值，不是 -1 / 0',
     assert.equal(stored.progress?.parts, undefined, 'parts 已删，段账本必须清掉')
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -141,7 +141,7 @@ test('取消之后再 resume：bad-state，而不是拿着空账本假装能续'
     })
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -165,7 +165,7 @@ test('速度未知时不给 ETA，改给 idleSeconds —— 「卡住还是正�
     assert.ok(view.idleSeconds >= 0 && view.idleSeconds < 10)
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -188,6 +188,6 @@ test('暂停保留 parts：partialRetained 是 true，而且段账本还在', as
     assert.deepEqual(view.segments, [8192, 0], '暂停要留下段账本才谈得上续传')
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

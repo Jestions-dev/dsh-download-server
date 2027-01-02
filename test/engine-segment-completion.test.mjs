@@ -50,7 +50,7 @@ test('⑦ 服务器只给一段时要继续要余量，直到段写满', async (
     assert.ok(calls.length >= 2, `第一次短了就该再来一次，实际调用 ${calls.length} 次`)
     assert.equal(calls[1].start, 1000, '第二次应当从 1000 接着要')
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -80,6 +80,6 @@ test('⑧ 段已经写满后才报崩塌：直接完成，不再发 Range', asyn
     assert.equal(written.length, SIZE)
     assert.ok(written.equals(BODY))
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

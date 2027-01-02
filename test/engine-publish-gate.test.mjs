@@ -30,6 +30,6 @@ test('beforePublish 拒绝时，成品路径上不出现文件', async () => {
     )
     await assert.rejects(() => fs.readFile(dest), /ENOENT/)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

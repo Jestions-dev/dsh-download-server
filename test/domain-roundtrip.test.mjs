@@ -123,7 +123,6 @@ function slowDomain() {
 
 test('queue: concurrent enqueues never share an id', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-seq-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
 
   const queue = new Queue({
     domain: slowDomain(),
@@ -131,7 +130,12 @@ test('queue: concurrent enqueues never share an id', async (t) => {
     config: { maxConcurrentJobs: 1, connectionsPerJob: 1, speedLimitKbps: 0, checkpointSeconds: 999 },
     log: () => {},
   })
-  t.after(() => queue.close())
+  // Close before removing: on Windows an open parts directory cannot be
+  // removed, and after hooks run in registration order.
+  t.after(async () => {
+    await queue.close()
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  })
 
   const jobs = await Promise.all(
     Array.from({ length: 5 }, (_, index) =>

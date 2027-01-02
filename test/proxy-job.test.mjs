@@ -124,7 +124,7 @@ async function runJob(queue, spec) {
       await new Promise((r) => setTimeout(r, 20))
     }
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 }
 

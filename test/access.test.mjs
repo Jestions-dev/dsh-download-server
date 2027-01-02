@@ -24,7 +24,7 @@ test('canonicalPath 能处理还不存在的目标', async () => {
     const canon = await canonicalPath(target)
     assert.equal(canon.toLowerCase(), (await fs.realpath(dir)).toLowerCase() + path.sep + path.join('not', 'yet', 'here.bin'))
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -52,7 +52,7 @@ test('workspace-write 只允许根内，越界给出允许的根', async () => {
     assert.deepEqual(denied.allowedRoots, [dir])
     assert.match(denied.message, /Save under one of/)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -121,7 +121,7 @@ test('入队就被拒：受限会话写工作区外', async () => {
     )
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -144,6 +144,6 @@ test('启动时重判：排队期间权限被收紧，任务不会开跑', async
     )
   } finally {
     await queue.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

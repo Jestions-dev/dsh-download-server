@@ -37,7 +37,7 @@ test('prepare 建目录并原子写入布局，不留 .tmp 残骸', async () => 
     assert.deepEqual(layout, { layout: 'v1:1000:4', totalBytes: 1000, count: 4 })
     assert.equal(await exists(`${store.layoutPath}.tmp`), false, '临时文件必须已经 rename 掉')
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -47,7 +47,7 @@ test('没有布局时 loadLayout 返回 undefined，而不是抛错', async () =
     const store = new PartStore(dir, 'j1')
     assert.equal(await store.loadLayout(), undefined)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -59,7 +59,7 @@ test('布局文件被写坏时不装懂，当作没有布局', async () => {
     await fs.writeFile(store.layoutPath, '{不是 JSON', 'utf8')
     assert.equal(await store.loadLayout(), undefined)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -82,7 +82,7 @@ test('lengths 把缺失的 part 报成 0，不抛错', async () => {
 
     assert.deepEqual(await store.lengths(4), [100, 0, 7, 0])
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -100,7 +100,7 @@ test('lengths 如实报告超长，不在这里「修正」—— 判垃圾是 S
     const set = SegmentSet.create(1000, 4)
     assert.deepEqual(set.adoptDiskLengths(lengths), [1], '超过段长的段应当被指认为垃圾')
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -120,7 +120,7 @@ test('openAppend 在偏移对不上时拒绝 —— 这是缺头文件那类事�
     const handle = await store.openAppend(0, 100, 1000)
     await handle.close()
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -135,7 +135,7 @@ test('consume 追加写入，字节数逐块累加', async () => {
     assert.equal(written, 600)
     assert.equal(await store.size(0), 600, '磁盘上必须正好 600 字节')
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -148,7 +148,7 @@ test('consume 超过段长立刻中止，不静默截断', async () => {
     const handle = await store.openAppend(0, 0, 500)
     await assert.rejects(() => handle.consume(bytes(300, 300)), /overshoot/)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -166,7 +166,7 @@ test('续写：第二次 openAppend 从已有长度接着写', async () => {
     await second.consume(bytes(150))
     assert.equal(await store.size(0), 350)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -202,7 +202,7 @@ test('merge 按段序拼成成品，最终路径在成功前不存在', async ()
     assert.equal(data[599], 0x32, '第三段在最后')
     assert.equal(await exists(`${out}.merging`), false, '发布之后暂存文件必须消失')
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -224,7 +224,7 @@ test('merge 发现缺段直接拒绝，且不留中间产物', async () => {
     assert.equal(await exists(out), false)
     assert.equal(await exists(`${out}.merging`), false)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -243,7 +243,7 @@ test('merge 拒绝「长度对但内容没写完」的段（长度必须精确�
 
     await assert.rejects(() => store.merge(out, set.plan), /199 bytes on disk, expected 200/)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -258,7 +258,7 @@ test('discard 删掉整个 job 目录', async () => {
     await store.discard()
     assert.equal(await exists(store.dir), false)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -277,7 +277,7 @@ test('discardParts 清掉所有 .part，包括段数变少后多出来的旧文�
     // 布局文件要留着
     assert.notEqual(await store.loadLayout(), undefined)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -309,7 +309,7 @@ test('端到端：账本说全下完，磁盘只有一半 → 恢复后必须从
     assert.equal(next.start, 300, '从段起点 200 再加已下的 100')
     assert.equal(next.remaining, 100)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -329,7 +329,7 @@ test(
     await fs.mkdir(store.partPath(0))
     await assert.rejects(() => store.openAppend(0, 0, 1000), /EISDIR|illegal operation|directory/i)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
   },
 )
@@ -344,6 +344,6 @@ test('写流坏掉后 handle.write 会拒绝，而不是永远等一个不会来
     await new Promise((resolve) => setImmediate(resolve))
     await assert.rejects(() => handle.write(Buffer.alloc(1024 * 1024)), /injected write failure|closed/i)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

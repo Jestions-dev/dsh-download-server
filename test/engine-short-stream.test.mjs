@@ -76,7 +76,7 @@ test('单流第一次只拿到一段时，按 Range 补齐整份文件', async (
     // 内容也要对：前 100 由第一轮写，剩下由 Range 补
     assert.ok(written.equals(BODY), '补出来的内容必须和原件一致')
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     await srv.close()
   }
 })
@@ -133,7 +133,7 @@ test('服务器一直不给余下的字节时报错，不交付截断文件', as
     // 目标文件不该出现（.part 会被清掉）
     await assert.rejects(() => fs.readFile(dest), /ENOENT/)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     server.closeAllConnections?.()
     await new Promise((r) => server.close(r))
   }
@@ -160,7 +160,7 @@ test('#7 H13：单流兜底遇到摘要不符要原样上抛 content-mismatch，
     )
     await assert.rejects(() => fs.readFile(dest), /ENOENT/)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     await srv.close()
   }
 })
@@ -186,7 +186,7 @@ test('#7 M1：单流兜底也要走 HostQuota（acquire → release → onOk）'
     assert.ok(calls.includes(`release:${host}`), 'after it')
     assert.ok(calls.includes(`ok:${host}`), 'success is reported back to the quota')
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     await srv.close()
   }
 })

@@ -118,7 +118,7 @@ test('崩塌之后重连，作业照样下完 —— 而且重连不烧重试次
     assert.equal(errors.length, 0, `崩塌不该被记成 segment-error，实际：${JSON.stringify(errors)}`)
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -154,6 +154,6 @@ test('重连有上限：线路一直不恢复时作业会失败，而不是永�
     )
     assert.ok(calls <= 4, `maxReconnects=2 时不该无限重连，实际尝试 ${calls} 次`)
   } finally {
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

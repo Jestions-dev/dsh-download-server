@@ -132,7 +132,7 @@ test('content mismatch discards the bad file instead of asking for a full-length
   } finally {
     await queue.close()
     source.server.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -161,7 +161,7 @@ test('a source caught lying is skipped and the next candidate is used', async ()
     await queue.close()
     liar.server.close()
     honest.server.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -184,7 +184,7 @@ test('two sources that both lie end as failed with the reason recorded', async (
     await queue.close()
     a.server.close()
     b.server.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -202,7 +202,7 @@ test('a matching digest still completes normally', async () => {
   } finally {
     await queue.close()
     source.server.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -223,7 +223,7 @@ test('without a part file the transfer starts at zero and sends no Range', async
     assert.ok((await fs.readFile(dest)).equals(GOOD))
   } finally {
     source.server.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -244,7 +244,7 @@ test('a part file is the only resume offset, whatever a caller believes', async 
     assert.ok((await fs.readFile(dest)).equals(GOOD), 'the merged result must be whole')
   } finally {
     source.server.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -264,7 +264,7 @@ test('a complete part file is promoted without downloading again', async () => {
     assert.ok((await fs.readFile(dest)).equals(GOOD))
   } finally {
     source.server.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -284,6 +284,6 @@ test('a part file larger than the body is discarded rather than trusted', async 
     assert.ok((await fs.readFile(dest)).equals(GOOD))
   } finally {
     source.server.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

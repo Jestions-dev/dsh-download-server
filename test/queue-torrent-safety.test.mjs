@@ -79,7 +79,7 @@ test('torrent: a wrong expectSha256 fails before the existing file is touched', 
   const { server, torrentUrl } = await serve()
   t.after(() => server.close())
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-bt-digest-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
 
   const dest = path.join(dir, 'payload.bin')
   await fs.writeFile(dest, 'ORIGINAL CONTENT')
@@ -115,7 +115,7 @@ test('torrent: a completed file job blocks a torrent job on the same path', asyn
   const { server, torrentUrl } = await serve()
   t.after(() => server.close())
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-bt-kind-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
 
   const dest = path.join(dir, 'metainfo.torrent')
   const queue = new Queue({
@@ -148,7 +148,7 @@ test('torrent: cleanup(all) deletes exactly the published files', async (t) => {
   const { server, torrentUrl } = await serve()
   t.after(() => server.close())
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-bt-clean-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
 
   const out = path.join(dir, 'out')
   const dest = path.join(out, 'payload.bin')

@@ -50,7 +50,7 @@ async function serveTorrent(t) {
 test('resolveTorrent works when given a dispatcher (the CA-carrying Agent path)', async (t) => {
   const { url, ca } = await serveTorrent(t)
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dls-bt-disp-'))
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
 
   const dispatcher = new Agent({ connect: { ca: [ca] } })
   t.after(() => dispatcher.close?.())
@@ -70,7 +70,7 @@ test('resolveTorrent works when given a dispatcher (the CA-carrying Agent path)'
 test('without a dispatcher the self-signed source is still refused', async (t) => {
   const { url } = await serveTorrent(t)
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dls-bt-plain-'))
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
 
   await assert.rejects(
     () =>

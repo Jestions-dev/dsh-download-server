@@ -247,7 +247,7 @@ test('engine: a multi-file torrent fetches each file with its own offset', async
   })
 
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-bt-multi-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
 
   const parsed = await resolveTorrent({ sources: [`http://127.0.0.1:${port}/bundle.torrent`], cachePath: path.join(dir, 'meta') })
   assert.equal(parsed.files.length, 2)
@@ -272,7 +272,7 @@ test('engine: a multi-file torrent fetches each file with its own offset', async
 
 test('transfer: cached metadata keeps the tracker hints', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-bt-cache-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
   const cachePath = path.join(dir, 'meta')
   const rawInfo = encode({ name: 'x.bin', 'piece length': 1024, pieces: crypto.randomBytes(20), length: 4 })
   const infoHash = crypto.createHash('sha1').update(rawInfo).digest('hex')

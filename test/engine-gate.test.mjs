@@ -175,7 +175,7 @@ test('端到端：远端换了文件，续传被拦住并整份重下', async ()
     )
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -265,6 +265,6 @@ test('端到端：队列遇到 file-changed 会清掉 part 从零重下，而不
     await queue.close()
   } finally {
     await srv.close()
-    await fs.rm(dir, { recursive: true, force: true })
+    await fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })

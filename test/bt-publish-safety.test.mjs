@@ -41,7 +41,7 @@ async function completeEngine(dir) {
 
 test('#8 H3：零字节种子成员发布时替换硬链接，不截断链接另一端的文件', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-bt-empty-hardlink-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
   const out = path.join(dir, 'out')
   await fs.mkdir(out)
   const victim = path.join(dir, 'victim.txt')
@@ -60,7 +60,7 @@ test('#8 H3：零字节种子成员发布时替换硬链接，不截断链接另
 
 test('#8 H3：最终文件组件是符号链接时，整个种子发布在写入前被拒绝', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dls-bt-empty-symlink-'))
-  t.after(() => fs.rm(dir, { recursive: true, force: true }))
+  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
   const out = path.join(dir, 'out')
   await fs.mkdir(out)
   const victim = path.join(dir, 'victim.txt')
