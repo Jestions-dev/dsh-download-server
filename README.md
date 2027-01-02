@@ -458,10 +458,6 @@ a campus network — a slower line than the table above, which is exactly why th
 - [CONTRIBUTING.md](CONTRIBUTING.md) — layout, how to run the tests, what not to touch. Issues and PRs are welcome in any format you like; every field on the templates is optional
 - [SECURITY.md](SECURITY.md) — how to report a vulnerability, and what counts as one
 
-## Screenshots
-
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.zh.jpg" alt="DLS · DeepSeek Harness 常驻下载队列，支持 HTTP 与 BitTorrent" />
-
 ## The cast
 
 ![The DLS cast together in the workshop](assets/team-group.png)

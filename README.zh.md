@@ -398,10 +398,6 @@ agent 会调 `download_enqueue` 两次拿到 `J#10` / `J#11`，然后 `download_
 - [CONTRIBUTING.md](CONTRIBUTING.md) —— 代码布局、怎么跑测试、哪些地方别乱动
 - [SECURITY.md](SECURITY.md) —— 漏洞怎么报，什么算漏洞什么不算
 
-## 预览
-
-<img src="https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/promo.en.jpg" alt="DLS · Persistent HTTP and BitTorrent downloads for DeepSeek Harness" />
-
 ## 她们是谁
 
 ![DLS 五人合影](assets/team-group.png)
