@@ -474,8 +474,7 @@ a campus network — a slower line than the table above, which is exactly why th
 
 ![The DLS cast together in the workshop](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team-group.png)
 
-**Behind every download, a team that never clocks out.**<br>
-每一次下载背后，都有一支永不下班的小队。
+**Behind every download, a team that never clocks out.**
 
 ![Direct, Segmented, Core, Mirror and Retry](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.en.jpg)
 

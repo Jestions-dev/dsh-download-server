@@ -413,8 +413,7 @@ agent 会调 `download_enqueue` 两次拿到 `J#10` / `J#11`，然后 `download_
 
 ![DLS 五人合影](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team-group.png)
 
-**Behind every download, a team that never clocks out.**<br>
-每一次下载背后，都有一支永不下班的小队。
+**每一次下载背后，都有一支永不下班的小队。**
 
 ![直连、分段、核心、镜像与重试](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.en.jpg)
 
