@@ -24,7 +24,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/npm/l/dsh-dl-server" alt="许可证" /></a>
 </p>
 
-![DLS — DeepSeek Harness 常驻下载队列，支持分段并行、断点续传和分片校验](art/hero.zh.gif)
+![DLS — DeepSeek Harness 常驻下载队列，支持分段并行、断点续传和分片校验](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/art/hero.zh.gif)
 
 ## 装
 
@@ -104,9 +104,9 @@ dsh plugin add dsh-dl-server@0.10.12
 ```markdown
 ## 下载
 
-![常驻队列将任务分发至 HTTP 分段传输与 BT 分片校验，检查后交付文件](assets/dls-factory.gif)
+![常驻队列将任务分发至 HTTP 分段传输与 BT 分片校验，检查后交付文件](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/dls-factory.gif)
 
-[查看完整架构图、传输热力图、断点恢复测试与文件交付流程](assets/dls-architecture.png)
+[查看完整架构图、传输热力图、断点恢复测试与文件交付流程](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/dls-architecture.png)
 
 用户要下载文件、`.torrent` 或 magnet 时，直接用 DLS（`download_enqueue`）—— 不分大小，
 小文件和单连接下载也照用。不要先用 curl / wget / PowerShell / 普通 fetch 去探链接：
@@ -336,7 +336,7 @@ agent 会调 `download_enqueue` 两次拿到 `J#10` / `J#11`，然后 `download_
 > 比 `curl` 慢六倍，因为数据通路走的是 `undici`——0.7.0 把直连拆到 `node:https` 才修好。
 > 如果你跑的是更早的版本，那就是原因。
 
-![一次带校验的 758 MB 下载之后的 download_status](assets/dls-status.png)
+![一次带校验的 758 MB 下载之后的 download_status](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/dls-status.png)
 
 上图是任务成功时 `download_status` 的样子：8 段、单源、`contentVerified: true`（给了可信摘要且对上）。
 2026-12-09 在校园网实测——这条线比上表慢得多，所以同一个镜像这里是 59.6 MB/s 而不是 72.97。
@@ -400,7 +400,7 @@ agent 会调 `download_enqueue` 两次拿到 `J#10` / `J#11`，然后 `download_
 
 ## 她们是谁
 
-![DLS 五人合影](assets/team-group.png)
+![DLS 五人合影](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team-group.png)
 
 ![直连、分段、核心、镜像与重试](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.en.jpg)
 

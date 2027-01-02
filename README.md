@@ -24,7 +24,7 @@ A persistent download queue for DeepSeek Harness.
   <a href="LICENSE"><img src="https://img.shields.io/npm/l/dsh-dl-server" alt="license" /></a>
 </p>
 
-![DLS — Persistent download queue for DeepSeek Harness](art/hero.en.gif)
+![DLS — Persistent download queue for DeepSeek Harness](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/art/hero.en.gif)
 
 ## Install
 
@@ -128,9 +128,9 @@ If you want it stronger — or you are on an older version — paste this into y
 ```markdown
 ## Downloads
 
-![Persistent queue dispatching HTTP ranges and BitTorrent pieces through verification to file delivery](assets/dls-factory.gif)
+![Persistent queue dispatching HTTP ranges and BitTorrent pieces through verification to file delivery](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/dls-factory.gif)
 
-[View the full diagram with local transfer traces, resume tests and file checks](assets/dls-architecture.png)
+[View the full diagram with local transfer traces, resume tests and file checks](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/dls-architecture.png)
 
 When the user asks to download a file, .torrent or magnet, use DLS (`download_enqueue`) first —
 for any size, including small files and single-connection downloads. Do not pre-probe the link
@@ -373,7 +373,7 @@ The last two rows are the point: **on a per-connection-throttled host, segmentat
 
 > The v2 engine numbers above are from 2026-12-06, the same line and the same file as the v1 rows.
 
-![download_status after a verified 758 MB download](assets/dls-status.png)
+![download_status after a verified 758 MB download](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/dls-status.png)
 
 The line above is what `download_status` looks like when a job finishes: eight segments, one source,
 and `contentVerified: true` because a trusted digest was supplied and matched. Measured 2026-12-09 on
@@ -460,7 +460,7 @@ a campus network — a slower line than the table above, which is exactly why th
 
 ## The cast
 
-![The DLS cast together in the workshop](assets/team-group.png)
+![The DLS cast together in the workshop](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team-group.png)
 
 ![Direct, Segmented, Core, Mirror and Retry](https://raw.githubusercontent.com/Jestions-dev/dsh-download-server/main/assets/team.en.jpg)
 
